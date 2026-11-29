@@ -1,2 +1,6 @@
 # Saida do build do Maven (gerada por mvn compile/test/package)
 target/
+
+.env
+.env.*
+!.env.example
