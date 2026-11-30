@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tarefa.agente",
+  "description": "core -> ia",
+  "type": "object",
+  "required": ["id", "colaboradorId", "tipo", "consentimentoId"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "colaboradorId": { "type": "integer" },
+    "tipo": { "enum": ["ORIENTACAO", "ACOMPANHAMENTO"] },
+    "consentimentoId": { "type": "string" }
+  },
+  "examples": [
+    {
+      "id": "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f7a",
+      "colaboradorId": 42,
+      "tipo": "ACOMPANHAMENTO",
+      "consentimentoId": "cons-42"
+    }
+  ]
+}
