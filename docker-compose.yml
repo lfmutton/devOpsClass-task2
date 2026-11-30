@@ -89,6 +89,8 @@ services:
       # RAG (modulo recomendacao): a chave vem do .env local, nunca do git
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      # Avaliacao RAGAS (rag-evaluation/compose.rag.yml)
+      RAG_EVALUATION_URL: ${RAG_EVALUATION_URL:-http://rag-evaluation:8000}
     ports:
       - "${CORE_PORT:-8080}:8080"
     networks:
