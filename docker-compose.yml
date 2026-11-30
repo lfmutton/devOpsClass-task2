@@ -43,6 +43,24 @@ services:
     networks:
       - app_net
 
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: usuario-rabbitmq
+    restart: always
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      app_net:
+        aliases:
+          - rabbitmq
+
   app:
     build: .
     container_name: usuario-api-app
@@ -50,7 +68,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
+      SPRING_RABBITMQ_HOST: rabbitmq
+      DOCUMENTO_BASE_URL: http://core:8080
       SPRING_PROFILES_ACTIVE: postgres
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usuario_db
       SPRING_DATASOURCE_USERNAME: postgres
