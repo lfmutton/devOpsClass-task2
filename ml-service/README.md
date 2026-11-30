@@ -96,6 +96,40 @@ pytest -m "not rabbitmq"  # só os testes de unidade
 
 Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do compose (`docker compose up -d rabbitmq` na raiz). As credenciais são lidas do `.env` da raiz. As mensagens de exemplo saem dos `examples` de `contracts/mensagens/*.schema.json`, e os status publicados são validados contra o schema. Cada teste usa filas com um prefixo único e apaga essas filas no final.
 
+## Docker
+
+A mesma imagem ([Dockerfile](Dockerfile)) serve para a API (comando padrão) e para o worker (`python -m app.worker`). A imagem já sai com a **v1 treinada**. Um volume vazio montado em `/data/modelos` recebe essa v1 na primeira vez que sobe.
+
+Os serviços ficam em [compose.ml.yml](compose.ml.yml), um override do `docker-compose.yml` da raiz. Assim não mexemos no arquivo da pessoa 2. Para subir, na raiz do repositório:
+
+```bash
+cp .env.example .env    # preencher as senhas, se ainda não tiver feito
+docker compose -f docker-compose.yml -f ml-service/compose.ml.yml --profile ml up -d --build
+curl http://localhost:8000/health
+```
+
+| Serviço | O que é |
+|---|---|
+| `ml-service` | API na porta `8000` (`ML_SERVICE_PORT`), com `WEB_CONCURRENCY` processos do uvicorn (padrão 2) |
+| `ml-worker` | Consumidor de `treinamento.solicitado`. Depende do RabbitMQ estar saudável |
+| volume `ml_modelos` | Repositório de modelos compartilhado: o worker grava, a API lê |
+
+Os dois serviços também estão no profile `app`. Com `--profile app`, sobem junto com o core.
+
+### Demonstração do RNF02 (ML desligado)
+
+```bash
+docker compose -f docker-compose.yml -f ml-service/compose.ml.yml stop ml-worker
+# publicar um treinamento.solicitado (pelo core ou pelo painel em http://localhost:15672)
+#   -> a mensagem fica parada na fila treinamento.solicitado
+docker compose -f docker-compose.yml -f ml-service/compose.ml.yml start ml-worker
+# -> o worker consome a mensagem, publica EM_EXECUCAO e CONCLUIDO, e a API passa a responder com a versão nova
+```
+
+### Para a pessoa 2 (compose principal)
+
+Para levar o ML para o `docker-compose.yml` da raiz, basta copiar os blocos `ml-service`, `ml-worker` e o volume `ml_modelos` de [compose.ml.yml](compose.ml.yml). Os nomes já batem com `ML_SERVICE_URL=http://ml-service:8000`, que o core usa.
+
 ## Variáveis de ambiente
 
 | Variável | Padrão | Uso |
@@ -108,3 +142,6 @@ Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do c
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `guest` / `guest` | Credenciais (no compose vêm do `.env`) |
 | `MAX_TENTATIVAS` | `3` | Novas tentativas antes da DLQ |
 | `BACKOFF_BASE_SEGUNDOS` | `2` | Espera da tentativa *n* = base × 2^(n-1) |
+| `WEB_CONCURRENCY` | `2` (na imagem) | Processos do uvicorn da API |
+
+No Docker, `MODELOS_DIR=/data/modelos` e `DATASETS_DIR=/app`, então o `datasetRef` `datasets/avaliacoes.csv` aponta para `/app/datasets/avaliacoes.csv`.
