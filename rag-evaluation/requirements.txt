@@ -1,0 +1,12 @@
+fastapi==0.115.12
+uvicorn==0.34.2
+pydantic==2.11.4
+datasets==3.3.2
+ragas==0.2.15
+langchain-google-genai==2.1.12
+# Travados na linha 0.3: o ragas 0.2.15 e anterior ao LangChain 1.x
+# e quebra com ele. Sem esses limites o pip puxa o LangChain 1.x.
+langchain==0.3.30
+langchain-core==0.3.86
+langchain-community==0.3.31
+langchain-openai==0.3.35
