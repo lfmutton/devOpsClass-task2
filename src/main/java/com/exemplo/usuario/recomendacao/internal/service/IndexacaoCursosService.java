@@ -32,6 +32,10 @@ public class IndexacaoCursosService {
         return documentos.size();
     }
 
+    public void indexar(CursoResponseDTO curso) {
+        vectorStore.add(List.of(paraDocumento(curso)));
+    }
+
     static Document paraDocumento(CursoResponseDTO curso) {
         String texto = "Curso: " + curso.titulo() + ". Conteudo: "
                 + Objects.requireNonNullElse(curso.descricao(), "");

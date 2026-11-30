@@ -71,4 +71,16 @@ class IndexacaoCursosServiceTest {
         assertThat(total).isZero();
         verifyNoInteractions(vectorStore);
     }
+
+    @Test
+    void deveIndexarUmUnicoCurso() {
+        CursoResponseDTO curso = new CursoResponseDTO(9L, "Docker", "Containers e imagens");
+
+        new IndexacaoCursosService(cursos, vectorStore).indexar(curso);
+
+        verify(vectorStore).add(documentosGravados.capture());
+        assertThat(documentosGravados.getValue()).singleElement()
+                .satisfies(doc -> assertThat(doc.getMetadata()).containsEntry("cursoId", 9L));
+        verifyNoInteractions(cursos);
+    }
 }
