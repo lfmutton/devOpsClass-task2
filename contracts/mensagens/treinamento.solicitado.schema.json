@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "treinamento.solicitado",
+  "description": "core -> ml",
+  "type": "object",
+  "required": ["id", "solicitacaoId", "datasetRef", "solicitadoEm"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "solicitacaoId": { "type": "integer" },
+    "datasetRef": { "type": "string", "minLength": 1 },
+    "solicitadoEm": { "type": "string", "format": "date-time" }
+  },
+  "examples": [
+    {
+      "id": "3f1c2a9e-8b7d-4c1a-9e2f-1a2b3c4d5e6f",
+      "solicitacaoId": 10,
+      "datasetRef": "datasets/avaliacoes.csv",
+      "solicitadoEm": "2026-11-28T14:00:00Z"
+    }
+  ]
+}
