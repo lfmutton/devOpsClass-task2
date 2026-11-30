@@ -6,6 +6,7 @@ import com.exemplo.usuario.curso.internal.domain.Curso;
 import com.exemplo.usuario.curso.internal.repository.CursoRepository;
 import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +19,13 @@ import java.util.List;
 public class CursoService {
 
     private final CursoRepository repository;
+    private final ApplicationEventPublisher eventos;
 
     // Injecao de dependencia por construtor.
     // O bean de CursoRepository e entregue pelo Spring.
-    public CursoService(CursoRepository repository) {
+    public CursoService(CursoRepository repository, ApplicationEventPublisher eventos) {
         this.repository = repository;
+        this.eventos = eventos;
     }
 
     public List<CursoResponseDTO> listarTodos() {
@@ -39,7 +42,10 @@ public class CursoService {
         Curso curso = new Curso(dto.getTitulo(), dto.getDescricao());
 
         // save(...) persiste no banco.
-        return toDTO(repository.save(curso));
+        CursoResponseDTO criado = toDTO(repository.save(curso));
+
+        eventos.publishEvent(new CursoCriadoEvent(criado));
+        return criado;
     }
 
     // Busca um curso pelo id e devolve o DTO.

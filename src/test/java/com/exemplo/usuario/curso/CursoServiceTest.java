@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class CursoServiceTest {
@@ -30,11 +32,14 @@ class CursoServiceTest {
     @Mock
     private CursoRepository repository;
 
+    @Mock
+    private ApplicationEventPublisher eventos;
+
     private CursoService service;
 
     @BeforeEach
     void setUp() {
-        service = new CursoService(repository);
+        service = new CursoService(repository, eventos);
     }
 
     @Test
@@ -82,6 +87,7 @@ class CursoServiceTest {
         assertEquals("Java", captor.getValue().getTitulo());
         assertEquals("Java", resultado.titulo());
         assertEquals("Curso de Java", resultado.descricao());
+        verify(eventos).publishEvent(new CursoCriadoEvent(resultado));
     }
 
     @Test
@@ -93,6 +99,7 @@ class CursoServiceTest {
         // QUANDO / ENTAO
         assertThrows(IllegalArgumentException.class, () -> service.criar(dto));
         verify(repository, never()).save(any());
+        verify(eventos, never()).publishEvent(any());
     }
 
     @Test
