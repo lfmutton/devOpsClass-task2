@@ -71,7 +71,7 @@ class AvaliacaoRagClientTest {
         assertThat(job.traceId()).isEqualTo(7L);
         assertThat(job.metricasPedidas()).containsExactly("faithfulness", "answer_relevancy");
         assertThat(job.comReferencia()).isFalse();
-        assertThat(job.scores()).containsEntry("faithfulness", 0.9).containsEntry("answer_relevancy", null);
+        assertThat(job.notas()).containsEntry("faithfulness", 0.9).containsEntry("answer_relevancy", null);
         assertThat(job.finalizadoEm()).isEqualTo("2026-11-30T10:00:20+00:00");
     }
 
@@ -81,7 +81,10 @@ class AvaliacaoRagClientTest {
                 .andRespond(withSuccess("[{\"id\": \"a\", \"status\": \"failed\", \"error\": \"x\"}]",
                         MediaType.APPLICATION_JSON));
 
-        assertThat(client.listar()).extracting(JobAvaliacao::status).containsExactly("failed");
+        List<JobAvaliacao> jobs = client.listar();
+
+        assertThat(jobs).extracting(JobAvaliacao::status).containsExactly("failed");
+        assertThat(jobs).extracting(JobAvaliacao::erro).containsExactly("x");
     }
 
     @Test
