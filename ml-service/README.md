@@ -5,6 +5,16 @@ Serviço de ML da Plataforma de Formação Inteligente (pessoa 3).
 - `POST /classificacoes`: classifica o nível do colaborador (contrato em `contracts/ml-api.yaml`).
 - Worker que consome `treinamento.solicitado` e publica `treinamento.status`.
 
+## Requisitos atendidos
+
+| Requisito | Onde |
+|---|---|
+| RF02: classificação do nível | `POST /classificacoes` ([app/main.py](app/main.py)) com modelo scikit-learn ([app/modelo/](app/modelo/)) |
+| RF05: treinamento assíncrono (lado do ML) | Worker ([app/worker/](app/worker/)): treina, versiona e publica `EM_EXECUCAO` → `CONCLUIDO` / `FALHOU` |
+| RF05: nova versão sem reiniciar | Hot reload pelo `modelos/LATEST` ([app/modelo/inferencia.py](app/modelo/inferencia.py)) |
+| RNF01: 95% em até 2 s com 300 usuários | Teste de carga com Locust ([loadtest/](loadtest/)) |
+| RNF02: tolerância a falhas | Filas duráveis, *ack* manual, idempotência por `id`, 3 novas tentativas com backoff, DLQ e reconexão automática |
+
 ## Rodar localmente
 
 Requer Python 3.12.
@@ -95,6 +105,23 @@ pytest -m "not rabbitmq"  # só os testes de unidade
 ```
 
 Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do compose (`docker compose up -d rabbitmq` na raiz). As credenciais são lidas do `.env` da raiz. As mensagens de exemplo saem dos `examples` de `contracts/mensagens/*.schema.json`, e os status publicados são validados contra o schema. Cada teste usa filas com um prefixo único e apaga essas filas no final.
+
+## Teste de carga (RNF01)
+
+O [loadtest/locustfile.py](loadtest/locustfile.py) simula colaboradores mandando avaliações aleatórias, de 2 a 8 competências cada, para o `POST /classificacoes`. As configurações do RNF01 estão em [loadtest/rnf01.conf](loadtest/rnf01.conf): 300 usuários, 30 novos por segundo até chegar lá, 2 minutos de execução e cerca de 1 requisição por segundo por usuário.
+
+```bash
+# com a API no ar (docker compose ou uvicorn)
+cd ml-service/loadtest
+locust --config rnf01.conf                                   # contra http://localhost:8000
+locust --config rnf01.conf --host http://outro-host:8000     # outro endereço
+```
+
+No fim, aparece `RNF01 ATENDIDO` ou `RNF01 NAO ATENDIDO`, com o p95 e a taxa de falhas. O processo sai com **código 1** se o p95 passar de 2000 ms ou se mais de 1% das requisições falharem. Os limites podem ser mudados por `RNF01_P95_MS` e `RNF01_MAX_FALHAS`. O relatório fica em `loadtest/resultado-rnf01.html`, e os CSVs em `resultado-rnf01_*.csv`.
+
+Para ver os gráficos em tempo real, rode `locust -f locustfile.py --host http://localhost:8000` (sem o `--config`) e abra http://localhost:8089.
+
+> Dica: o Locust e a API disputam a CPU quando rodam na mesma máquina. Se o p95 ficar alto, aumente `ML_WEB_CONCURRENCY` (processos do uvicorn) no compose ou rode o Locust em outra máquina.
 
 ## Docker
 

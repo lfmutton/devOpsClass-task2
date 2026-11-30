@@ -6,3 +6,6 @@ venv/
 
 # repositorio de modelos gerado em tempo de execucao
 modelos/
+
+# relatorios do teste de carga
+loadtest/resultado-*
