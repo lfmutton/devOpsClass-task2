@@ -32,9 +32,11 @@ services:
 
   ml-worker:
     profiles: ["ml", "app"]
-    build: ./ml-service
+    # usa a imagem construida pelo ml-service (com build nos dois, o Docker
+    # constroi a mesma tag em paralelo e falha com "already exists")
     image: plataforma-ml-service
-    container_name: plataforma-ml-worker
+    pull_policy: never               # a imagem e local, nao existe no Docker Hub
+    # sem container_name para permitir: --scale ml-worker=3
     command: ["python", "-m", "app.worker"]
     restart: unless-stopped
     depends_on:
