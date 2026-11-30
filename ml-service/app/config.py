@@ -15,6 +15,8 @@ class Config:
     datasets_dir: Path
     # dataset usado para treinar a primeira versao quando o repositorio esta vazio
     dataset_inicial: str
+    # a API treina a v1 ao subir se o repositorio estiver vazio
+    treinar_modelo_inicial: bool
 
     rabbitmq_host: str
     rabbitmq_port: int
@@ -32,6 +34,7 @@ def carregar_config() -> Config:
         modelos_dir=Path(os.getenv("MODELOS_DIR", str(BASE_DIR / "modelos"))),
         datasets_dir=Path(os.getenv("DATASETS_DIR", str(BASE_DIR))),
         dataset_inicial=os.getenv("DATASET_INICIAL", "datasets/avaliacoes.csv"),
+        treinar_modelo_inicial=os.getenv("TREINAR_MODELO_INICIAL", "true").lower() == "true",
         rabbitmq_host=os.getenv("RABBITMQ_HOST", "localhost"),
         rabbitmq_port=int(os.getenv("RABBITMQ_PORT", "5672")),
         rabbitmq_user=os.getenv("RABBITMQ_USER", "guest"),

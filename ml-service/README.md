@@ -19,6 +19,24 @@ pytest                                   # testes
 uvicorn app.main:app --reload --port 8000
 ```
 
+## API
+
+```bash
+curl -X POST http://localhost:8000/classificacoes -H "Content-Type: application/json" \
+  -d '{"colaboradorId":42,"respostas":[{"competencia":"java","valor":4},{"competencia":"sql","valor":2}]}'
+# {"nivel":"INTERMEDIARIO","confianca":0.87,"modeloVersao":"v1"}
+```
+
+| Status | Quando |
+|---|---|
+| 200 | `{ nivel, confianca, modeloVersao }` |
+| 400 | Corpo inválido (`{ "erro": "..." }`) |
+| 503 | Ainda não há modelo no repositório |
+
+`GET /health` devolve `{ "status": "UP", "modeloVersao": ... }`. Documentação interativa em `/docs`.
+
+**Hot reload:** a cada requisição, a API faz um `stat` no `modelos/LATEST`. Quando o worker publica uma versão nova, ela é carregada na hora, sem reiniciar. Requisições que já estão em andamento terminam com o modelo antigo. Se a versão nova estiver corrompida, a API registra o erro e continua com a anterior.
+
 ## Modelo
 
 - **Features** ([app/modelo/features.py](app/modelo/features.py)): as competências mudam de uma avaliação para outra, então o modelo não usa o nome da competência. Ele usa estatísticas das notas: média, mínimo, máximo, desvio, fração de notas ≥ 4, fração ≤ 1 e quantidade de respostas.
@@ -49,6 +67,7 @@ python -m app.modelo.treino --dataset datasets/avaliacoes.csv
 | `MODELOS_DIR` | `./modelos` | Repositório de modelos (compartilhado entre API e worker) |
 | `DATASETS_DIR` | `.` | Pasta base onde o `datasetRef` das mensagens é resolvido |
 | `DATASET_INICIAL` | `datasets/avaliacoes.csv` | Dataset da primeira versão do modelo |
+| `TREINAR_MODELO_INICIAL` | `true` | A API treina a v1 ao subir se o repositório estiver vazio |
 | `RABBITMQ_HOST` / `RABBITMQ_PORT` | `localhost` / `5672` | Conexão com o RabbitMQ |
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | `guest` / `guest` | Credenciais (no compose vêm do `.env`) |
 | `MAX_TENTATIVAS` | `3` | Novas tentativas antes da DLQ |
