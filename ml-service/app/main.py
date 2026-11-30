@@ -55,7 +55,7 @@ def criar_app(config: Config | None = None) -> FastAPI:
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "UP", "modeloVersao": carregador.versao}
+        return {"status": "UP", "modeloVersao": carregador.versao_em_uso()}
 
     @app.post(
         "/classificacoes",

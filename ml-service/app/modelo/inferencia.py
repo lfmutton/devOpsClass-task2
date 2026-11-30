@@ -32,16 +32,25 @@ class CarregadorModelo:
         # (modelo, versao) trocados juntos
         self._atual: tuple[Any, str] | None = None
 
-    def obter(self) -> tuple[Any, str]:
+    def atualizar(self) -> None:
+        """Recarrega o modelo se o LATEST mudou desde a ultima verificacao."""
         assinatura = self._assinatura_latest()
         if assinatura != self._assinatura:
             with self._lock:
                 if assinatura != self._assinatura:
                     self._recarregar(assinatura)
+
+    def obter(self) -> tuple[Any, str]:
+        self.atualizar()
         atual = self._atual
         if atual is None:
             raise ModeloIndisponivel("modelo nao carregado")
         return atual
+
+    def versao_em_uso(self) -> str | None:
+        """Versao que a proxima classificacao vai usar (confere o LATEST antes)."""
+        self.atualizar()
+        return self.versao
 
     @property
     def versao(self) -> str | None:

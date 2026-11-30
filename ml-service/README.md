@@ -43,7 +43,7 @@ curl -X POST http://localhost:8000/classificacoes -H "Content-Type: application/
 | 400 | Corpo inválido (`{ "erro": "..." }`) |
 | 503 | Ainda não há modelo no repositório |
 
-`GET /health` devolve `{ "status": "UP", "modeloVersao": ... }`. Documentação interativa em `/docs`.
+`GET /health` devolve `{ "status": "UP", "modeloVersao": ... }`. A versão é a que a próxima classificação vai usar, porque o `/health` também confere o `LATEST`. Documentação interativa em `/docs`.
 
 **Hot reload:** a cada requisição, a API faz um `stat` no `modelos/LATEST`. Quando o worker publica uma versão nova, ela é carregada na hora, sem reiniciar. Requisições que já estão em andamento terminam com o modelo antigo. Se a versão nova estiver corrompida, a API registra o erro e continua com a anterior.
 
@@ -81,7 +81,7 @@ Ele consome `treinamento.solicitado`, treina o modelo com o dataset indicado em 
 - **Idempotência:** os `id` já processados ficam em `modelos/processados.sqlite3`. Uma mensagem repetida recebe *ack* e é ignorada, mesmo depois de o worker reiniciar.
 - **Novas tentativas:** se o treino falha, a mensagem vai para `treinamento.solicitado.retry.N` com o header `x-tentativas`. O TTL dessa fila (2 s, 4 s, 8 s) faz a mensagem voltar para a fila principal. Depois de `MAX_TENTATIVAS`, o worker publica `FALHOU` e dá *nack* sem requeue, e a mensagem vai para a DLQ.
 - **Mensagem fora do contrato:** vai direto para a DLQ, sem novas tentativas.
-- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas do worker.
+- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose -f docker-compose.yml -f ml-service/compose.ml.yml --profile ml up -d --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
 - **ML fora do ar (RNF02):** as filas são duráveis e o *ack* é manual. Uma solicitação feita com o worker desligado fica esperando na fila, e o worker se reconecta sozinho quando o RabbitMQ volta.
 
 ### Topologia (o core precisa declarar igual)
@@ -138,7 +138,7 @@ curl http://localhost:8000/health
 | Serviço | O que é |
 |---|---|
 | `ml-service` | API na porta `8000` (`ML_SERVICE_PORT`), com `WEB_CONCURRENCY` processos do uvicorn (padrão 2) |
-| `ml-worker` | Consumidor de `treinamento.solicitado`. Depende do RabbitMQ estar saudável |
+| `ml-worker` | Consumidor de `treinamento.solicitado`. Usa a imagem construída pelo `ml-service`, depende do RabbitMQ estar saudável e aceita `--scale` |
 | volume `ml_modelos` | Repositório de modelos compartilhado: o worker grava, a API lê |
 
 Os dois serviços também estão no profile `app`. Com `--profile app`, sobem junto com o core.
