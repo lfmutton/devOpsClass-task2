@@ -1,0 +1,36 @@
+# Servico de avaliacao do RAG (RAGAS), para usar junto com o docker-compose.yml da raiz.
+# Os caminhos sao relativos a raiz do repositorio (pasta do primeiro -f).
+#
+# Na raiz:
+#   docker compose -f docker-compose.yml -f rag-evaluation/compose.rag.yml --profile rag up -d --build
+#
+# A chave do Gemini vem do .env da raiz (LLM_API_KEY), nunca do git.
+
+services:
+  rag-evaluation:
+    profiles: ["rag", "app"]
+    build: ./rag-evaluation
+    image: plataforma-rag-evaluation
+    container_name: plataforma-rag-evaluation
+    restart: unless-stopped
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      RAGAS_JUDGE_MODEL: ${RAGAS_JUDGE_MODEL:-${LLM_MODEL:-gemini-3.5-flash-lite}}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+    ports:
+      # 8001 no host porque o 8000 ja e do ml-service
+      - "${RAG_EVALUATION_PORT:-8001}:8000"
+    volumes:
+      - rag_avaliacoes:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - plataforma
+
+volumes:
+  # resultados das avaliacoes, sobrevivem a recriacao do container
+  rag_avaliacoes:
