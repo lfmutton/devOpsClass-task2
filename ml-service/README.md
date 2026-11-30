@@ -60,6 +60,42 @@ Para treinar uma versão nova manualmente:
 python -m app.modelo.treino --dataset datasets/avaliacoes.csv
 ```
 
+## Worker de treinamento
+
+```bash
+python -m app.worker
+```
+
+Ele consome `treinamento.solicitado`, treina o modelo com o dataset indicado em `datasetRef` (relativo a `DATASETS_DIR`), salva a nova versão no repositório e publica em `treinamento.status`: `EM_EXECUCAO` → `CONCLUIDO` (com `modeloVersao`) ou `FALHOU` (com `erro`). A API passa a usar a versão nova sozinha, pelo hot reload.
+
+- **Idempotência:** os `id` já processados ficam em `modelos/processados.sqlite3`. Uma mensagem repetida recebe *ack* e é ignorada, mesmo depois de o worker reiniciar.
+- **Novas tentativas:** se o treino falha, a mensagem vai para `treinamento.solicitado.retry.N` com o header `x-tentativas`. O TTL dessa fila (2 s, 4 s, 8 s) faz a mensagem voltar para a fila principal. Depois de `MAX_TENTATIVAS`, o worker publica `FALHOU` e dá *nack* sem requeue, e a mensagem vai para a DLQ.
+- **Mensagem fora do contrato:** vai direto para a DLQ, sem novas tentativas.
+- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas do worker.
+- **ML fora do ar (RNF02):** as filas são duráveis e o *ack* é manual. Uma solicitação feita com o worker desligado fica esperando na fila, e o worker se reconecta sozinho quando o RabbitMQ volta.
+
+### Topologia (o core precisa declarar igual)
+
+Todas as mensagens passam pela exchange padrão (`""`), com a routing key igual ao nome da fila. Se o core declarar alguma dessas filas com argumentos diferentes, o RabbitMQ recusa com `PRECONDITION_FAILED`.
+
+| Fila | Argumentos |
+|---|---|
+| `treinamento.solicitado` | `x-dead-letter-exchange=""`, `x-dead-letter-routing-key=treinamento.solicitado.dlq` |
+| `treinamento.status` | `x-dead-letter-exchange=""`, `x-dead-letter-routing-key=treinamento.status.dlq` |
+| `treinamento.solicitado.dlq`, `treinamento.status.dlq` | nenhum |
+| `treinamento.solicitado.retry.{1,2,3}` | `x-message-ttl` = 2000/4000/8000, dead-letter de volta para `treinamento.solicitado` (filas internas do ML) |
+
+Todas as filas são `durable`, e as mensagens são publicadas como persistentes.
+
+## Testes
+
+```bash
+pytest                    # tudo; os de RabbitMQ são pulados se ele não estiver no ar
+pytest -m "not rabbitmq"  # só os testes de unidade
+```
+
+Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do compose (`docker compose up -d rabbitmq` na raiz). As credenciais são lidas do `.env` da raiz. As mensagens de exemplo saem dos `examples` de `contracts/mensagens/*.schema.json`, e os status publicados são validados contra o schema. Cada teste usa filas com um prefixo único e apaga essas filas no final.
+
 ## Variáveis de ambiente
 
 | Variável | Padrão | Uso |
