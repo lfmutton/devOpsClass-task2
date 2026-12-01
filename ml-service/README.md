@@ -84,9 +84,11 @@ Ele consome `treinamento.solicitado`, treina o modelo com o dataset indicado em 
 - **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose --profile ml up -d --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
 - **ML fora do ar (RNF02):** as filas são duráveis e o *ack* é manual. Uma solicitação feita com o worker desligado fica esperando na fila, e o worker se reconecta sozinho quando o RabbitMQ volta.
 
-### Topologia (o core precisa declarar igual)
+### Topologia (igual no core e no ML)
 
-Todas as mensagens passam pela exchange padrão (`""`), com a routing key igual ao nome da fila. Se o core declarar alguma dessas filas com argumentos diferentes, o RabbitMQ recusa com `PRECONDITION_FAILED`.
+Todas as mensagens passam pela exchange padrão (`""`), com a routing key igual ao nome da fila. O core declara `treinamento.solicitado`, `treinamento.status` e as DLQs dessas duas filas com os mesmos argumentos, em `src/main/java/com/exemplo/usuario/treinamento/internal/mensageria/FilasTreinamento.java`. Assim, um pedido feito antes de o worker subir pela primeira vez já fica guardado.
+
+**Se mudar algum argumento aqui em [app/worker/topologia.py](app/worker/topologia.py), avise a pessoa 2 para mudar lá também.** Se os argumentos ficarem diferentes, quem declarar a fila por último recebe `PRECONDITION_FAILED`.
 
 | Fila | Argumentos |
 |---|---|
@@ -117,7 +119,9 @@ locust --config rnf01.conf                                   # contra http://loc
 locust --config rnf01.conf --host http://outro-host:8000     # outro endereço
 ```
 
-No fim, aparece `RNF01 ATENDIDO` ou `RNF01 NAO ATENDIDO`, com o p95 e a taxa de falhas. O processo sai com **código 1** se o p95 passar de 2000 ms ou se mais de 1% das requisições falharem. Os limites podem ser mudados por `RNF01_P95_MS` e `RNF01_MAX_FALHAS`. O relatório fica em `loadtest/resultado-rnf01.html`, e os CSVs em `resultado-rnf01_*.csv`.
+No fim, aparece `RNF01 ATENDIDO` ou `RNF01 NAO ATENDIDO`, com o p95 e a taxa de falhas. O processo sai com **código 1** se o p95 passar de 2000 ms ou se mais de 1% das requisições falharem. Os limites podem ser mudados por `RNF01_P95_MS` e `RNF01_MAX_FALHAS`.
+
+O relatório também mostra, só como informação, a fração de respostas acima de **1,5 s**. Esse é o timeout do `ClassificacaoClient` do core (`plataforma.ml.timeout`). Acima dele, o core desiste, devolve `disponivel=false` e conta uma falha para o circuit breaker, que abre com 50% de falhas. Ou seja, mesmo com o RNF01 atendido, essa fração precisa ficar perto de zero. Para comparar com outro valor, use `TIMEOUT_CORE_MS`. O relatório fica em `loadtest/resultado-rnf01.html`, e os CSVs em `resultado-rnf01_*.csv`.
 
 Para ver os gráficos em tempo real, rode `locust -f locustfile.py --host http://localhost:8000` (sem o `--config`) e abra http://localhost:8089.
 
@@ -145,12 +149,23 @@ Os dois serviços também estão no profile `app`. Com `--profile app`, sobem ju
 
 ### Demonstração do RNF02 (ML desligado)
 
+Com tudo no ar (`docker compose --profile app up -d --build`). O `/api/**` do core pede login. Use o usuário configurado no core no lugar de `<usuario>:<senha>`.
+
 ```bash
 docker compose stop ml-worker
-# publicar um treinamento.solicitado (pelo core ou pelo painel em http://localhost:15672)
-#   -> a mensagem fica parada na fila treinamento.solicitado
+
+curl -i -u <usuario>:<senha> -X POST http://localhost:8080/api/treinamentos \
+  -H "Content-Type: application/json" -d '{"datasetRef":"datasets/avaliacoes.csv"}'
+# -> 202 Accepted; o Location aponta para /api/treinamentos/{id}
+curl -u <usuario>:<senha> http://localhost:8080/api/treinamentos/{id}
+# -> status PENDENTE; a mensagem fica parada na fila treinamento.solicitado
+#    (dá para ver no painel do RabbitMQ: http://localhost:15672)
+
 docker compose start ml-worker
-# -> o worker consome a mensagem, publica EM_EXECUCAO e CONCLUIDO, e a API passa a responder com a versão nova
+curl -u <usuario>:<senha> http://localhost:8080/api/treinamentos/{id}
+# -> status CONCLUIDO, com a modeloVersao nova
+curl http://localhost:8000/health
+# -> a API do ML já mostra a versão nova, sem reiniciar
 ```
 
 ## Variáveis de ambiente
