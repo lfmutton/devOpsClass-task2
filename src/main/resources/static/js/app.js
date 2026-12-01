@@ -205,4 +205,5 @@ async function atualizarMensalidade() {
 
 // ---------- Inicializacao ----------
 
-selecionarSecao("usuarios");
+// /index.html#cursos abre direto na secao (usado pelas abas da pagina de avaliacao do RAG)
+selecionarSecao(SECOES[location.hash.slice(1)] ? location.hash.slice(1) : "usuarios");

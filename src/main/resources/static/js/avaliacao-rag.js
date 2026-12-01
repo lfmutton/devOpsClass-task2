@@ -1,10 +1,7 @@
 // Pagina de avaliacao do RAG: lista os traces, pede a avaliacao RAGAS e mostra as notas.
-// Usa os endpoints do modulo recomendacao (/api/recomendacoes/traces e /avaliacoes).
-// Senha: nada fixo no codigo. Se a API pedir login, a pagina mostra o formulario e guarda
-// as credenciais so nesta aba (sessionStorage).
+// Usa api(), entrar() e mostrarMensagem() de rag-comum.js.
+// As recomendacoes sao feitas na outra aba (recomendacoes.html); cada uma vira um trace aqui.
 
-const API = "/api/recomendacoes";
-const CHAVE_AUTH = "avaliacaoRag.auth";
 const NOTAS = [
     ["faithfulness", "Fidelidade"],
     ["answer_relevancy", "Relevância"],
@@ -13,46 +10,8 @@ const NOTAS = [
 ];
 const acompanhando = new Set();
 
-function mostrarMensagem(texto, tipo) {
-    const el = document.getElementById("mensagem");
-    clearTimeout(mostrarMensagem._timer);
-    el.textContent = texto;
-    el.className = tipo;
-    if (tipo === "sucesso") {
-        mostrarMensagem._timer = setTimeout(() => { el.className = ""; el.textContent = ""; }, 4000);
-    }
-}
-
-function lerAuth() {
-    try { return sessionStorage.getItem(CHAVE_AUTH); } catch (e) { return null; }
-}
-
-function entrar() {
-    const usuario = document.getElementById("usuario").value.trim();
-    const senha = document.getElementById("senha").value;
-    try { sessionStorage.setItem(CHAVE_AUTH, "Basic " + btoa(usuario + ":" + senha)); } catch (e) { /* sem storage */ }
-    document.getElementById("senha").value = "";
-    document.getElementById("login").hidden = true;
-    mostrarMensagem("", "");
+function aoEntrar() {
     carregarTudo();
-}
-
-async function api(caminho, opcoes = {}) {
-    const headers = { "Content-Type": "application/json" };
-    const auth = lerAuth();
-    if (auth) headers.Authorization = auth;
-    const resposta = await fetch(API + caminho, { ...opcoes, headers });
-    if (resposta.status === 401) {
-        document.getElementById("login").hidden = false;
-        throw new Error("Entre com usuário e senha para usar a avaliação.");
-    }
-    const texto = await resposta.text();
-    const corpo = texto ? JSON.parse(texto) : null;
-    if (resposta.status === 503) {
-        throw new Error("Serviço de avaliação fora do ar. Suba com: docker compose --profile rag up -d");
-    }
-    if (!resposta.ok) throw new Error((corpo && corpo.erro) || "Erro " + resposta.status);
-    return corpo;
 }
 
 // ---------- montagem do HTML (textContent em tudo que vem da API: nada de HTML injetado) ----------

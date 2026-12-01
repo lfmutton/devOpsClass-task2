@@ -27,10 +27,17 @@
 <body>
 <div class="app">
     <aside class="sidebar">
-        <h1>Avaliação do RAG</h1>
-        <p class="subtitulo">Notas RAGAS das recomendações (juiz: Gemini)</p>
+        <h1>Plataforma V2</h1>
+        <p class="subtitulo">Avaliação do RAG com RAGAS (juiz: Gemini)</p>
+        <nav>
+            <button class="nav-item" onclick="location.href='/index.html#usuarios'">Usuários</button>
+            <button class="nav-item" onclick="location.href='/index.html#cursos'">Cursos</button>
+            <button class="nav-item" onclick="location.href='/index.html#matriculas'">Matrículas</button>
+            <button class="nav-item" onclick="location.href='/index.html#mensalidade'">Mensalidade</button>
+            <button class="nav-item" onclick="location.href='/recomendacoes.html'">Recomendações</button>
+            <button class="nav-item ativo">Avaliação do RAG</button>
+        </nav>
         <div class="sidebar-rodape">
-            <a href="/index.html">Voltar ao front</a>
             <a href="/swagger-ui/index.html" target="_blank">Abrir Swagger</a>
         </div>
     </aside>
@@ -64,7 +71,7 @@
             <div class="tabela-topo">
                 <h2>Recomendações (traces)</h2>
             </div>
-            <p class="pequeno">Cada linha é uma recomendação já feita. A referência é opcional: com ela, o RAGAS também mede a precisão e o recall do contexto.</p>
+            <p class="pequeno">Cada linha é uma recomendação já feita (aba Recomendações). A referência é opcional: com ela, o RAGAS também mede a precisão e o recall do contexto.</p>
             <div class="tabela-scroll">
                 <table>
                     <thead><tr><th>Trace</th><th>Pedido</th><th>Resposta</th><th>Contextos</th><th>Referência (opcional)</th><th></th></tr></thead>
@@ -86,6 +93,7 @@
         </section>
     </main>
 </div>
+<script src="/js/rag-comum.js"></script>
 <script src="/js/avaliacao-rag.js"></script>
 </body>
 </html>
