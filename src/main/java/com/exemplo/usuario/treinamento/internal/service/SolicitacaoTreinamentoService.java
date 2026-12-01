@@ -5,15 +5,12 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
-import com.exemplo.usuario.treinamento.internal.domain.MensagemOutbox;
+import com.exemplo.usuario.shared.outbox.Outbox;
 import com.exemplo.usuario.treinamento.internal.domain.SolicitacaoTreinamento;
 import com.exemplo.usuario.treinamento.internal.dto.SolicitacaoTreinamentoResponseDTO;
 import com.exemplo.usuario.treinamento.internal.mensageria.FilasTreinamento;
 import com.exemplo.usuario.treinamento.internal.mensageria.TreinamentoSolicitadoMensagem;
-import com.exemplo.usuario.treinamento.internal.repository.MensagemOutboxRepository;
 import com.exemplo.usuario.treinamento.internal.repository.SolicitacaoTreinamentoRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,15 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class SolicitacaoTreinamentoService {
 
     private final SolicitacaoTreinamentoRepository solicitacoes;
-    private final MensagemOutboxRepository outbox;
-    private final ObjectMapper json;
+    private final Outbox outbox;
 
-    public SolicitacaoTreinamentoService(SolicitacaoTreinamentoRepository solicitacoes,
-                                         MensagemOutboxRepository outbox,
-                                         ObjectMapper json) {
+    public SolicitacaoTreinamentoService(SolicitacaoTreinamentoRepository solicitacoes, Outbox outbox) {
         this.solicitacoes = solicitacoes;
         this.outbox = outbox;
-        this.json = json;
     }
 
     // Grava a solicitacao e a mensagem na mesma transacao. Nao fala com o RabbitMQ aqui,
@@ -42,7 +35,7 @@ public class SolicitacaoTreinamentoService {
 
         var mensagem = new TreinamentoSolicitadoMensagem(
                 UUID.randomUUID(), solicitacao.getId(), solicitacao.getDatasetRef(), agora);
-        outbox.save(new MensagemOutbox(mensagem.id(), FilasTreinamento.SOLICITADO, paraJson(mensagem), agora));
+        outbox.registrar(mensagem.id(), FilasTreinamento.SOLICITADO, mensagem);
 
         return SolicitacaoTreinamentoResponseDTO.de(solicitacao);
     }
@@ -52,13 +45,5 @@ public class SolicitacaoTreinamentoService {
         return solicitacoes.findById(id)
                 .map(SolicitacaoTreinamentoResponseDTO::de)
                 .orElseThrow(RecursoNaoEncontradoException.com("Solicitacao de treinamento nao encontrada"));
-    }
-
-    private String paraJson(TreinamentoSolicitadoMensagem mensagem) {
-        try {
-            return json.writeValueAsString(mensagem);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("nao deu pra gerar o json da mensagem", e);
-        }
     }
 }

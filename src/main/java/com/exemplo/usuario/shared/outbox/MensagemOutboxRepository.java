@@ -1,9 +1,8 @@
-package com.exemplo.usuario.treinamento.internal.repository;
+package com.exemplo.usuario.shared.outbox;
 
 import java.util.List;
 import java.util.UUID;
 
-import com.exemplo.usuario.treinamento.internal.domain.MensagemOutbox;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

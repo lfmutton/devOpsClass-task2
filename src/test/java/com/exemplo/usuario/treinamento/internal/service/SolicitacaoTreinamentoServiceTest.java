@@ -10,10 +10,11 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-import com.exemplo.usuario.treinamento.internal.domain.MensagemOutbox;
+import com.exemplo.usuario.shared.outbox.MensagemOutbox;
+import com.exemplo.usuario.shared.outbox.Outbox;
 import com.exemplo.usuario.treinamento.internal.domain.SolicitacaoTreinamento;
 import com.exemplo.usuario.treinamento.internal.dto.SolicitacaoTreinamentoResponseDTO;
-import com.exemplo.usuario.treinamento.internal.repository.MensagemOutboxRepository;
+import com.exemplo.usuario.shared.outbox.MensagemOutboxRepository;
 import com.exemplo.usuario.treinamento.internal.repository.SolicitacaoTreinamentoRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +52,7 @@ class SolicitacaoTreinamentoServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SolicitacaoTreinamentoService(solicitacoes, outbox, json);
+        service = new SolicitacaoTreinamentoService(solicitacoes, new Outbox(outbox, json));
         when(solicitacoes.save(any())).thenAnswer(inv -> {
             SolicitacaoTreinamento s = inv.getArgument(0);
             ReflectionTestUtils.setField(s, "id", 7L);

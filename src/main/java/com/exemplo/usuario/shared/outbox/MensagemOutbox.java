@@ -1,4 +1,4 @@
-package com.exemplo.usuario.treinamento.internal.domain;
+package com.exemplo.usuario.shared.outbox;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -8,11 +8,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-// Transactional outbox: a mensagem e gravada na mesma transacao da solicitacao
+// Transactional outbox: a mensagem e gravada na mesma transacao do caso de uso
 // e so depois vai pro RabbitMQ (OutboxPublisher). Se o broker estiver fora,
 // fica aqui ate conseguir enviar.
 @Entity
-@Table(name = "treinamento_outbox")
+@Table(name = "outbox")
 public class MensagemOutbox {
 
     // e tambem o "id" da mensagem que o ml usa pra idempotencia
