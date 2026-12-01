@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tarefa.agente",
+  "description": "core -> quem executa os agentes. token: JWT pra chamar /ferramentas/** (core-ferramentas.yaml), so com os escopos consentidos",
+  "type": "object",
+  "required": ["id", "tarefaId", "colaboradorId", "tipo", "consentimentoId", "token"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "tarefaId": { "type": "integer" },
+    "colaboradorId": { "type": "integer" },
+    "tipo": { "enum": ["ORIENTACAO", "ACOMPANHAMENTO"] },
+    "consentimentoId": { "type": "string", "format": "uuid" },
+    "token": { "type": "string", "minLength": 1 }
+  },
+  "examples": [
+    {
+      "id": "d4e5f6a7-b8c9-4d0e-8f1a-2b3c4d5e6f7a",
+      "tarefaId": 12,
+      "colaboradorId": 42,
+      "tipo": "ACOMPANHAMENTO",
+      "consentimentoId": "9b2f6c1e-7a3d-4e5f-8a9b-0c1d2e3f4a5b",
+      "token": "eyJhbGciOiJIUzI1NiJ9.exemplo.assinatura"
+    }
+  ]
+}

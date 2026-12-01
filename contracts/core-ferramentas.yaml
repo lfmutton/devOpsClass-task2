@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: Core - ferramentas dos agentes
+  version: 0.1.0
+  description: |
+    Unico jeito do agente mexer em dados do core.
+    Token com escopo + consentimento do colaborador, senao 403.
+servers:
+  - url: http://core:8080
+security:
+  - tokenAgente: []
+paths:
+  /ferramentas/colaboradores/{colaboradorId}/perfil:
+    get:
+      operationId: consultarPerfil
+      summary: Nivel, competencias e cursos em andamento
+      description: 'escopo: ferramentas:perfil:ler'
+      parameters:
+        - $ref: '#/components/parameters/ColaboradorId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Perfil'
+        '401':
+          $ref: '#/components/responses/Erro'
+        '403':
+          $ref: '#/components/responses/Erro'
+        '404':
+          $ref: '#/components/responses/Erro'
+  /ferramentas/colaboradores/{colaboradorId}/recomendacoes:
+    get:
+      operationId: consultarRecomendacoes
+      summary: Recomendacoes ja geradas pro colaborador
+      description: 'escopo: ferramentas:recomendacoes:ler'
+      parameters:
+        - $ref: '#/components/parameters/ColaboradorId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Recomendacao'
+        '401':
+          $ref: '#/components/responses/Erro'
+        '403':
+          $ref: '#/components/responses/Erro'
+        '404':
+          $ref: '#/components/responses/Erro'
+  /ferramentas/colaboradores/{colaboradorId}/lembretes:
+    post:
+      operationId: criarLembrete
+      summary: Cria um lembrete de acompanhamento
+      description: 'escopo: ferramentas:lembretes:escrever'
+      parameters:
+        - $ref: '#/components/parameters/ColaboradorId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Lembrete'
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lembrete'
+        '400':
+          $ref: '#/components/responses/Erro'
+        '401':
+          $ref: '#/components/responses/Erro'
+        '403':
+          $ref: '#/components/responses/Erro'
+        '404':
+          $ref: '#/components/responses/Erro'
+components:
+  securitySchemes:
+    tokenAgente:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 'JWT HS256 gerado pelo core por tarefa (vem na mensagem tarefa.agente). claims: iss=plataforma-core, sub, scope, colaborador_id, consentimento_id, tarefa_id, exp'
+  parameters:
+    ColaboradorId:
+      name: colaboradorId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+  responses:
+    Erro:
+      description: Erro
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              erro:
+                type: string
+  schemas:
+    Perfil:
+      type: object
+      required: [colaboradorId, nome, nivel]
+      properties:
+        colaboradorId:
+          type: integer
+          format: int64
+        nome:
+          type: string
+        nivel:
+          type: string
+          enum: [INICIANTE, INTERMEDIARIO, AVANCADO]
+        competencias:
+          type: array
+          items:
+            type: string
+        cursosEmAndamento:
+          type: array
+          items:
+            type: integer
+            format: int64
+    Recomendacao:
+      type: object
+      required: [cursoId, motivo]
+      properties:
+        cursoId:
+          type: integer
+          format: int64
+        motivo:
+          type: string
+        geradaEm:
+          type: string
+          format: date-time
+    Lembrete:
+      type: object
+      required: [mensagem, agendadoPara]
+      properties:
+        id:
+          type: integer
+          format: int64
+          readOnly: true
+        mensagem:
+          type: string
+          maxLength: 500
+        agendadoPara:
+          type: string
+          format: date-time

@@ -44,12 +44,7 @@ class DocumentoServiceTest {
     }
 
     private DocumentoRequestDTO dto(Long cursoId) {
-        var dto = new DocumentoRequestDTO();
-        dto.setTitulo("Ementa SQL Avancado");
-        dto.setConteudo("Texto completo da ementa");
-        dto.setTipo(TipoDocumento.EMENTA);
-        dto.setCursoId(cursoId);
-        return dto;
+        return new DocumentoRequestDTO("Ementa SQL Avancado", "Texto completo da ementa", TipoDocumento.EMENTA, cursoId);
     }
 
     @Test

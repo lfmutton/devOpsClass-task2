@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "treinamento.status",
+  "description": "ml -> core. modeloVersao vem quando CONCLUIDO, erro quando FALHOU",
+  "type": "object",
+  "required": ["id", "solicitacaoId", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "solicitacaoId": { "type": "integer" },
+    "status": { "enum": ["EM_EXECUCAO", "CONCLUIDO", "FALHOU"] },
+    "modeloVersao": { "type": ["string", "null"] },
+    "erro": { "type": ["string", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "CONCLUIDO" } } },
+      "then": { "required": ["modeloVersao"], "properties": { "modeloVersao": { "type": "string" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "FALHOU" } } },
+      "then": { "required": ["erro"], "properties": { "erro": { "type": "string" } } }
+    }
+  ],
+  "examples": [
+    {
+      "id": "8a4e1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c",
+      "solicitacaoId": 10,
+      "status": "CONCLUIDO",
+      "modeloVersao": "v3",
+      "erro": null
+    }
+  ]
+}

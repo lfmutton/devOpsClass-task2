@@ -1,0 +1,88 @@
+openapi: 3.0.3
+info:
+  title: ML Service
+  version: 0.1.0
+servers:
+  - url: http://ml-service:8000
+security: []  # chamada interna, so dentro da rede do compose
+paths:
+  /classificacoes:
+    post:
+      operationId: classificar
+      summary: Classifica o nivel do colaborador pelas respostas da avaliacao
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassificacaoRequest'
+            example:
+              colaboradorId: 42
+              respostas:
+                - competencia: java
+                  valor: 4
+                - competencia: sql
+                  valor: 2
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificacaoResponse'
+              example:
+                nivel: INTERMEDIARIO
+                confianca: 0.87
+                modeloVersao: "v3"
+        '400':
+          description: Requisicao invalida
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '503':
+          description: Modelo nao carregado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+components:
+  schemas:
+    ClassificacaoRequest:
+      type: object
+      required: [colaboradorId, respostas]
+      properties:
+        colaboradorId:
+          type: integer
+          format: int64
+        respostas:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [competencia, valor]
+            properties:
+              competencia:
+                type: string
+              valor:
+                type: integer
+                minimum: 0
+                maximum: 5
+    ClassificacaoResponse:
+      type: object
+      required: [nivel, confianca, modeloVersao]
+      properties:
+        nivel:
+          type: string
+          enum: [INICIANTE, INTERMEDIARIO, AVANCADO]
+        confianca:
+          type: number
+          minimum: 0
+          maximum: 1
+        modeloVersao:
+          type: string
+    Erro:
+      type: object
+      properties:
+        erro:
+          type: string

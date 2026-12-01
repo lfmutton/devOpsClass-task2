@@ -1,6 +1,8 @@
 package com.exemplo.usuario.documento.internal.domain;
 
+import com.exemplo.usuario.documento.DocumentoPublicadoEvent;
 import com.exemplo.usuario.documento.TipoDocumento;
+import com.exemplo.usuario.documento.dto.DocumentoResponseDTO;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,15 +51,7 @@ public class Documento {
 
     // Metodo de dominio: valida e atualiza os dados, renovando atualizadoEm.
     public void alterar(String titulo, String conteudo, TipoDocumento tipo, Long cursoId) {
-        if (titulo == null || titulo.isBlank()) {
-            throw new IllegalArgumentException("Titulo e obrigatorio");
-        }
-        if (conteudo == null || conteudo.isBlank()) {
-            throw new IllegalArgumentException("Conteudo e obrigatorio");
-        }
-        if (tipo == null) {
-            throw new IllegalArgumentException("Tipo e obrigatorio");
-        }
+        DocumentoValidacao.validar(titulo, conteudo, tipo);
         this.titulo = titulo.trim();
         this.conteudo = conteudo;
         this.tipo = tipo;
@@ -65,10 +59,13 @@ public class Documento {
         this.atualizadoEm = Instant.now();
     }
 
-    public Long getId() { return id; }
-    public String getTitulo() { return titulo; }
     public String getConteudo() { return conteudo; }
-    public TipoDocumento getTipo() { return tipo; }
-    public Long getCursoId() { return cursoId; }
-    public Instant getAtualizadoEm() { return atualizadoEm; }
+
+    public DocumentoResponseDTO paraResposta() {
+        return new DocumentoResponseDTO(id, titulo, tipo, cursoId, atualizadoEm);
+    }
+
+    public DocumentoPublicadoEvent paraEvento() {
+        return new DocumentoPublicadoEvent(id, titulo, cursoId);
+    }
 }

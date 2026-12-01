@@ -33,17 +33,37 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 
 ## Como executar com Docker
 
-Na raiz do projeto:
+Primeiro copie o `.env.example` pra `.env` e preencha as senhas:
 
 ```bash
-docker compose up --build
+cp .env.example .env
 ```
 
-Isso sobe:
+Só a infra (Postgres com pgvector, RabbitMQ e pgAdmin):
 
-- API Spring Boot em `http://localhost:8080`
-- PostgreSQL em `localhost:5432`
-- pgAdmin em `http://localhost:5050`
+```bash
+docker compose up -d
+```
+
+Infra + ML (API de classificação e worker de treinamento):
+
+```bash
+docker compose --profile ml up -d --build
+```
+
+Tudo (infra + ML + core):
+
+```bash
+docker compose --profile app up -d --build
+```
+
+- API: `http://localhost:8080`
+- ML: `http://localhost:8000/health`
+- Postgres: `localhost:5432`
+- RabbitMQ: `localhost:5672`, painel em `http://localhost:15672`
+- pgAdmin: `http://localhost:5050`
+
+Usuários e senhas ficam no `.env`. Sem `LLM_API_KEY` o core sobe normal, só o RAG (`/api/recomendacoes`) responde 503.
 
 ## Como executar sem Docker
 
@@ -70,23 +90,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=h2
 - usuário: `admin`
 - senha: `123456`
 
-## Dados do PostgreSQL no Docker Compose
-
-- Banco: `usuario_db`
-- Usuário: `postgres`
-- Senha: `postgres`
-- Porta: `5432`
-
 ## Acesso ao pgAdmin
 
-Acesse:
-
-- `http://localhost:5050`
-
-Login do pgAdmin:
-
-- Email: `admin@admin.com`
-- Senha: `admin`
+Acesse `http://localhost:5050` com `PGADMIN_EMAIL` e `PGADMIN_PASSWORD` do `.env`.
 
 ### Como registrar o servidor no pgAdmin
 
@@ -95,9 +101,9 @@ Ao abrir o pgAdmin pela primeira vez, cadastre uma nova conexão com estes dados
 - Name: `Postgres Docker`
 - Host name/address: `postgres`
 - Port: `5432`
-- Maintenance database: `usuario_db`
-- Username: `postgres`
-- Password: `postgres`
+- Maintenance database: valor de `POSTGRES_DB`
+- Username: valor de `POSTGRES_USER`
+- Password: valor de `POSTGRES_PASSWORD`
 
 > Importante: dentro do Docker Compose, o host do banco é `postgres`, porque esse é o nome do serviço e também o hostname fixado no compose. Não use `db` nem `localhost` dentro do pgAdmin.
 
@@ -108,7 +114,7 @@ No pgAdmin:
 1. Servers
 2. Postgres Docker
 3. Databases
-4. usuario_db
+4. o banco do `POSTGRES_DB`
 5. Schemas
 6. public
 7. Tables
@@ -134,7 +140,8 @@ SELECT * FROM matriculas;
 
 - `Dockerfile` -> gera a imagem da aplicação
 - `.dockerignore` -> evita enviar arquivos desnecessários para o build
-- `docker-compose.yml` -> sobe aplicação + PostgreSQL + pgAdmin
+- `docker-compose.yml` -> sobe PostgreSQL (pgvector) + RabbitMQ + pgAdmin, e a aplicação com `--profile app`
+- `.env.example` -> modelo das variáveis (copiar pra `.env`)
 
 ## Build manual da imagem Docker
 
@@ -179,14 +186,8 @@ Por isso, o `frontend-vue/index.html` e os controllers permanecem compatíveis.
 Execute nesta ordem:
 
 ```bash
-docker compose down -v
-docker compose up --build
+docker compose --profile app down -v
+docker compose --profile app up -d --build
 ```
 
-Depois, no pgAdmin, cadastre o servidor com:
-
-- Host name/address: `postgres`
-- Port: `5432`
-- Database: `usuario_db`
-- Username: `postgres`
-- Password: `postgres`
+Depois cadastre o servidor de novo no pgAdmin com host `postgres`, porta `5432` e os dados do `.env`.

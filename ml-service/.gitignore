@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# repositorio de modelos gerado em tempo de execucao
+modelos/
+
+# relatorios do teste de carga
+loadtest/resultado-*

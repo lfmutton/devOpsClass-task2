@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 // Camada: SERVICE (API publica do modulo documento).
 // Valida o curso pela API publica do modulo curso (CursoService), nunca pelo repository dele.
@@ -31,7 +32,7 @@ public class DocumentoService {
     }
 
     public List<DocumentoResponseDTO> listarTodos() {
-        return repository.findAll().stream().map(this::toDTO).toList();
+        return repository.findAll().stream().map(Documento::paraResposta).toList();
     }
 
     // Devolve o texto completo; e o que o RAG busca pela URL do evento.
@@ -41,20 +42,20 @@ public class DocumentoService {
 
     @Transactional
     public DocumentoResponseDTO criar(DocumentoRequestDTO dto) {
-        validarCurso(dto.getCursoId());
+        validarCurso(dto.cursoId());
         Documento documento = repository.save(
-                new Documento(dto.getTitulo(), dto.getConteudo(), dto.getTipo(), dto.getCursoId()));
-        publicar(documento);
-        return toDTO(documento);
+                new Documento(dto.titulo(), dto.conteudo(), dto.tipo(), dto.cursoId()));
+        eventos.publishEvent(documento.paraEvento());
+        return documento.paraResposta();
     }
 
     @Transactional
     public DocumentoResponseDTO atualizar(Long id, DocumentoRequestDTO dto) {
         Documento documento = buscarEntidade(id);
-        validarCurso(dto.getCursoId());
-        documento.alterar(dto.getTitulo(), dto.getConteudo(), dto.getTipo(), dto.getCursoId());
-        publicar(repository.save(documento));
-        return toDTO(documento);
+        validarCurso(dto.cursoId());
+        documento.alterar(dto.titulo(), dto.conteudo(), dto.tipo(), dto.cursoId());
+        eventos.publishEvent(repository.save(documento).paraEvento());
+        return documento.paraResposta();
     }
 
     private Documento buscarEntidade(Long id) {
@@ -64,18 +65,6 @@ public class DocumentoService {
 
     // cursoId e opcional; quando informado, o curso precisa existir (404 se nao existir).
     private void validarCurso(Long cursoId) {
-        if (cursoId != null) {
-            cursoService.buscarPorId(cursoId);
-        }
-    }
-
-    // O envio para a fila acontece so depois do commit (ver DocumentoPublicadoListener).
-    private void publicar(Documento documento) {
-        eventos.publishEvent(new DocumentoPublicadoEvent(
-                documento.getId(), documento.getTitulo(), documento.getCursoId()));
-    }
-
-    private DocumentoResponseDTO toDTO(Documento d) {
-        return new DocumentoResponseDTO(d.getId(), d.getTitulo(), d.getTipo(), d.getCursoId(), d.getAtualizadoEm());
+        Optional.ofNullable(cursoId).ifPresent(cursoService::buscarPorId);
     }
 }
