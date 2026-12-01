@@ -4,6 +4,8 @@ name: plataforma-formacao
 # docker compose up -d                      -> so infra
 # docker compose --profile ml up -d --build  -> infra + ml (api e worker)
 # docker compose --profile app up -d --build -> tudo (infra + ml + core)
+# docker compose --profile rag up -d --build -> avaliacao do RAG (rag-evaluation), a parte
+#                                               (combina: --profile app --profile rag)
 
 services:
   postgres:
@@ -90,7 +92,7 @@ services:
       # Sem chave o core sobe igual e /api/recomendacoes responde 503.
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
-      # Avaliacao RAGAS (rag-evaluation/compose.rag.yml)
+      # Avaliacao RAGAS (servico rag-evaluation, profile rag)
       RAG_EVALUATION_URL: ${RAG_EVALUATION_URL:-http://rag-evaluation:8000}
       AGENTE_TOKEN_SECRET: ${AGENTE_TOKEN_SECRET:-}
     ports:
@@ -146,11 +148,42 @@ services:
     networks:
       - plataforma
 
+  # Avaliacao offline do RAG (RAGAS, Gemini como juiz). So no profile rag: e ferramenta
+  # de avaliacao, nao precisa ficar no ar. Sem ele, so /api/recomendacoes/avaliacoes responde 503.
+  rag-evaluation:
+    profiles: ["rag"]
+    build: ./rag-evaluation
+    image: plataforma-rag-evaluation
+    container_name: plataforma-rag-evaluation
+    restart: unless-stopped
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      RAGAS_JUDGE_MODEL: ${RAGAS_JUDGE_MODEL:-${LLM_MODEL:-gemini-3.5-flash-lite}}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+      # limites para o job nao travar em "running" (ex.: 429 de cota esgotada)
+      RAGAS_MAX_RETRIES: ${RAGAS_MAX_RETRIES:-2}
+      RAGAS_TIMEOUT_SECONDS: ${RAGAS_TIMEOUT_SECONDS:-60}
+    ports:
+      # 8001 no host porque o 8000 ja e do ml-service
+      - "${RAG_EVALUATION_PORT:-8001}:8000"
+    volumes:
+      - rag_avaliacoes:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - plataforma
+
 volumes:
   postgres_data:
   rabbitmq_data:
   pgadmin_data:
   ml_modelos:
+  # resultados das avaliacoes do RAG, sobrevivem a recriacao do container
+  rag_avaliacoes:
 
 networks:
   plataforma:
