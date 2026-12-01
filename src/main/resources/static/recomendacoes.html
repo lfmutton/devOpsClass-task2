@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Recomendações</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .conteudo { min-width: 0; }
+        .conteudo > .painel-tabela { flex: none; margin-bottom: 24px; }
+        .pequeno { font-size: 13px; color: var(--muted); }
+        .curso { border: 1px solid var(--hairline); border-radius: var(--raio-md); padding: 14px 16px; margin-top: 12px; }
+        .curso h3 { margin: 0 0 6px; font-size: 17px; }
+        .curso .motivo { margin: 0 0 8px; }
+        .curso .fonte { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+        .curso .fonte b { color: var(--body); font-weight: 600; }
+        #login[hidden] { display: none; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <h1>Plataforma V2</h1>
+        <p class="subtitulo">Recomendação de cursos (RAG)</p>
+        <nav>
+            <button class="nav-item" onclick="location.href='/index.html#usuarios'">Usuários</button>
+            <button class="nav-item" onclick="location.href='/index.html#cursos'">Cursos</button>
+            <button class="nav-item" onclick="location.href='/index.html#matriculas'">Matrículas</button>
+            <button class="nav-item" onclick="location.href='/index.html#mensalidade'">Mensalidade</button>
+            <button class="nav-item ativo">Recomendações</button>
+            <button class="nav-item" onclick="location.href='/avaliacao-rag.html'">Avaliação do RAG</button>
+        </nav>
+        <div class="sidebar-rodape">
+            <a href="/swagger-ui/index.html" target="_blank">Abrir Swagger</a>
+        </div>
+    </aside>
+
+    <main class="conteudo">
+        <div id="mensagem"></div>
+
+        <section id="login" class="painel-acao" hidden>
+            <h2>Entrar</h2>
+            <label for="usuario">Usuário</label>
+            <input id="usuario" autocomplete="username">
+            <label for="senha">Senha</label>
+            <input id="senha" type="password" autocomplete="current-password">
+            <div class="botoes"><button onclick="entrar()">Entrar</button></div>
+        </section>
+
+        <section class="painel-acao">
+            <h2>Recomendar cursos</h2>
+            <p class="pequeno">O RAG busca no catálogo os cursos que cobrem as competências e explica cada escolha com o conteúdo do curso e da ementa.</p>
+            <label for="nivel">Nível do colaborador</label>
+            <select id="nivel">
+                <option value="INICIANTE">Iniciante</option>
+                <option value="INTERMEDIARIO">Intermediário</option>
+                <option value="AVANCADO">Avançado</option>
+            </select>
+            <label for="competencias">Competências (separadas por vírgula)</label>
+            <input id="competencias" placeholder="ex.: sql, git">
+            <div class="botoes"><button id="botaoRecomendar" onclick="recomendar()">Recomendar</button></div>
+        </section>
+
+        <section class="painel-tabela">
+            <div class="tabela-topo"><h2>Cursos recomendados</h2></div>
+            <div id="recomendacao"><p class="pequeno">Preencha o nível e as competências e clique em Recomendar.</p></div>
+        </section>
+    </main>
+</div>
+<script src="/js/rag-comum.js"></script>
+<script src="/js/recomendacoes.js"></script>
+</body>
+</html>

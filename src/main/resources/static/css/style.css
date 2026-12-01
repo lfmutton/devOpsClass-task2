@@ -1,30 +1,39 @@
-/* Tema inspirado no design system "Airbnb": canvas branco, tinta #222 e um unico acento Rausch (#ff385c). */
+/* Tema escuro azul-marinho com acento salmao (#ff385c).
+   Camadas, da mais escura para a mais clara: fundo da pagina < barra lateral < paineis < campos. */
 :root {
     --primary: #ff385c;
     --primary-active: #e00b41;
-    --primary-disabled: #ffd1da;
-    --ink: #222222;
-    --body: #3f3f3f;
-    --muted: #6a6a6a;
-    --muted-soft: #929292;
-    --hairline: #dddddd;
-    --hairline-soft: #ebebeb;
-    --border-strong: #c1c1c1;
-    --canvas: #ffffff;
-    --surface-soft: #f7f7f7;
-    --surface-strong: #f2f2f2;
+    --primary-disabled: #6b2a3a;
+    --ink: #f1f4fa;
+    --body: #d5dcea;
+    --muted: #9aa6bf;
+    --muted-soft: #6f7c97;
+    --hairline: #2f3c5c;
+    --hairline-soft: #283453;
+    --border-strong: #3c4b6e;
+    --fundo: #121a2c;
+    --lateral: #1b2540;
+    --painel: #1f2a44;
+    --campo: #172036;
+    --canvas: var(--painel);
+    --surface-soft: #26324f;
+    --surface-strong: #2d3a5b;
     --on-primary: #ffffff;
-    --erro: #c13515;
-    --erro-bg: #fdf0ed;
-    --sucesso: #12875e;
-    --sucesso-bg: #e5f7ee;
-    --aviso: #b16a00;
-    --aviso-bg: #fff3e0;
+    --erro: #ff8a7a;
+    --erro-bg: #3a1f27;
+    --sucesso: #4fd1a1;
+    --sucesso-bg: #143529;
+    --aviso: #ffc266;
+    --aviso-bg: #3a2e17;
     --raio-sm: 8px;
     --raio-md: 14px;
     --raio-full: 9999px;
-    --sombra: rgba(0, 0, 0, 0.02) 0 0 0 1px, rgba(0, 0, 0, 0.04) 0 2px 6px 0, rgba(0, 0, 0, 0.1) 0 4px 8px 0;
+    --sombra: rgba(0, 0, 0, 0.25) 0 0 0 1px, rgba(0, 0, 0, 0.25) 0 2px 6px 0, rgba(0, 0, 0, 0.35) 0 6px 14px 0;
 }
+
+/* controles nativos (lista do select, barras de rolagem) tambem no tema escuro */
+:root { color-scheme: dark; }
+select option { background: var(--campo); color: var(--ink); }
 
 * { box-sizing: border-box; }
 
@@ -32,7 +41,7 @@ body {
     font-family: 'Airbnb Cereal VF', Circular, -apple-system, system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', sans-serif;
     font-size: 16px;
     line-height: 1.5;
-    background: var(--canvas);
+    background: var(--fundo);
     color: var(--ink);
     margin: 0;
 }
@@ -47,7 +56,7 @@ body {
 .sidebar {
     width: 260px;
     flex-shrink: 0;
-    background: var(--canvas);
+    background: var(--lateral);
     border-right: 1px solid var(--hairline);
     padding: 32px 16px 24px;
     display: flex;
@@ -124,7 +133,7 @@ body {
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: var(--canvas);
+    background: var(--fundo);
 }
 
 #mensagem {
@@ -198,7 +207,7 @@ input, textarea, select {
     border-radius: var(--raio-sm);
     font-family: inherit;
     font-size: 16px;
-    background: var(--canvas);
+    background: var(--campo);
     color: var(--ink);
 }
 
@@ -233,7 +242,7 @@ button:hover { background: var(--primary-active); }
 button:active { background: var(--primary-active); }
 
 button.secundario {
-    background: var(--canvas);
+    background: transparent;
     color: var(--ink);
     border: 1px solid var(--ink);
     padding: 13px 23px;

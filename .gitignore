@@ -4,3 +4,6 @@ target/
 .env
 .env.*
 !.env.example
+
+# Relatorios do rag-evaluation/avaliar_catalogo.py (gerados a cada execucao)
+seed/resultados/

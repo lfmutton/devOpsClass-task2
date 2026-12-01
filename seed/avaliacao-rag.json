@@ -1,0 +1,20 @@
+{
+  "descricao": "Pedidos fixos para avaliar o RAG com o catalogo de seed/catalogo.json. 'esperados' sao os cursos que deveriam ser recomendados (qualquer um deles conta como acerto); lista vazia = nao deve recomendar nada.",
+  "pedidos": [
+    { "nivel": "INICIANTE", "competencias": ["sql"], "esperados": ["SQL Basico"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["sql"], "esperados": ["SQL Avancado"] },
+    { "nivel": "INICIANTE", "competencias": ["java"], "esperados": ["Java Fundamentos"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["spring", "api rest"], "esperados": ["Spring Boot para Iniciantes", "APIs REST: Design e Boas Praticas"] },
+    { "nivel": "INICIANTE", "competencias": ["docker"], "esperados": ["Docker na Pratica"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["kubernetes"], "esperados": ["Kubernetes Essencial"] },
+    { "nivel": "INICIANTE", "competencias": ["git"], "esperados": ["Git e GitHub no Dia a Dia"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["testes automatizados"], "esperados": ["Testes Automatizados com JUnit"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["ci/cd"], "esperados": ["CI/CD com GitHub Actions"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["filas", "rabbitmq"], "esperados": ["Mensageria com RabbitMQ"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["seguranca", "jwt"], "esperados": ["Seguranca em Aplicacoes Web"] },
+    { "nivel": "INICIANTE", "competencias": ["python", "analise de dados"], "esperados": ["Python para Analise de Dados"] },
+    { "nivel": "AVANCADO", "competencias": ["lideranca"], "esperados": ["Lideranca de Equipes Tecnicas", "Comunicacao e Lideranca"] },
+    { "nivel": "INTERMEDIARIO", "competencias": ["conflitos"], "esperados": ["Gestao de Conflitos", "Comunicacao e Lideranca"] },
+    { "nivel": "INICIANTE", "competencias": ["culinaria"], "esperados": [] }
+  ]
+}

@@ -35,7 +35,8 @@ public class DocumentoService {
         return repository.findAll().stream().map(Documento::paraResposta).toList();
     }
 
-    // Devolve o texto completo; e o que o RAG busca pela URL do evento.
+    // Devolve o texto completo. O RAG (modulo recomendacao) chama este metodo ao receber o
+    // DocumentoPublicadoEvent, para indexar o documento no pgvector.
     public String buscarConteudo(Long id) {
         return buscarEntidade(id).getConteudo();
     }

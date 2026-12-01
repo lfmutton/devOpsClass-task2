@@ -1,0 +1,84 @@
+{
+  "descricao": "Catalogo de exemplo de uma empresa de tecnologia, para testar e avaliar o RAG. Cursos com vizinhos parecidos (basico x avancado, Docker x Kubernetes, comunicacao x lideranca) e ementas com nivel e pre-requisito.",
+  "cursos": [
+    { "titulo": "SQL Basico", "descricao": "SELECT, WHERE, ORDER BY, GROUP BY e funcoes de agregacao (COUNT, SUM, AVG) em consultas sobre uma tabela" },
+    { "titulo": "SQL Avancado", "descricao": "JOINs, subconsultas, indices e otimizacao de consultas em bancos relacionais" },
+    { "titulo": "Modelagem de Dados Relacional", "descricao": "Entidades, relacionamentos, chaves primarias e estrangeiras, normalizacao e diagramas entidade-relacionamento" },
+    { "titulo": "Python para Analise de Dados", "descricao": "Pandas, leitura de CSV e bancos, limpeza e transformacao de dados e graficos com matplotlib" },
+    { "titulo": "Java Fundamentos", "descricao": "Sintaxe Java, orientacao a objetos, colecoes, excecoes e boas praticas de codigo" },
+    { "titulo": "Spring Boot para Iniciantes", "descricao": "Criacao de APIs REST em Java com Spring Boot, JPA e testes" },
+    { "titulo": "APIs REST: Design e Boas Praticas", "descricao": "Recursos, verbos e status HTTP, paginacao, versionamento, tratamento de erros e documentacao com OpenAPI" },
+    { "titulo": "Testes Automatizados com JUnit", "descricao": "Testes unitarios com JUnit 5, mocks com Mockito, testes de integracao e cobertura de codigo" },
+    { "titulo": "Git e GitHub no Dia a Dia", "descricao": "Commits, branches, merge, rebase, pull requests e revisao de codigo em equipe" },
+    { "titulo": "Docker na Pratica", "descricao": "Containers, imagens, volumes e docker compose para subir aplicacoes" },
+    { "titulo": "Kubernetes Essencial", "descricao": "Pods, deployments, services, configmaps, secrets e escalonamento de aplicacoes em cluster" },
+    { "titulo": "CI/CD com GitHub Actions", "descricao": "Pipelines de integracao e entrega continua: build, testes, analise de qualidade e deploy automatizados" },
+    { "titulo": "Fundamentos de Cloud AWS", "descricao": "EC2, S3, IAM, VPC, banco gerenciado RDS e controle de custos na nuvem" },
+    { "titulo": "Mensageria com RabbitMQ", "descricao": "Filas, exchanges, confirmacao de mensagens, filas de erro (DLQ) e consumidores idempotentes" },
+    { "titulo": "Seguranca em Aplicacoes Web", "descricao": "OWASP Top 10, autenticacao, autorizacao, JWT, SQL injection, XSS e gestao de segredos" },
+    { "titulo": "Introducao a IA Generativa", "descricao": "Modelos de linguagem (LLMs), engenharia de prompts, RAG, avaliacao de respostas e riscos de uso" },
+    { "titulo": "Scrum e Metodos Ageis", "descricao": "Sprints, papeis, cerimonias, backlog, estimativas e quadro Kanban" },
+    { "titulo": "Comunicacao e Lideranca", "descricao": "Feedback, conducao de reunioes e gestao de conflitos em equipes" },
+    { "titulo": "Gestao de Conflitos", "descricao": "Escuta ativa, negociacao, mediacao e acordos para resolver conflitos no trabalho" },
+    { "titulo": "Lideranca de Equipes Tecnicas", "descricao": "Delegacao, reunioes individuais (1:1), metas, desenvolvimento do time e decisoes tecnicas" }
+  ],
+  "documentos": [
+    {
+      "titulo": "Ementa SQL Basico",
+      "tipo": "EMENTA",
+      "curso": "SQL Basico",
+      "conteudo": "Nivel iniciante. Publico: quem nunca escreveu consultas em banco de dados. Pre-requisito: nenhum. Carga horaria: 12 horas. Objetivo: consultar e resumir dados de uma tabela. Na trilha de Dados, e o primeiro curso, antes de Modelagem de Dados Relacional e SQL Avancado."
+    },
+    {
+      "titulo": "Ementa SQL Avancado",
+      "tipo": "EMENTA",
+      "curso": "SQL Avancado",
+      "conteudo": "Nivel intermediario. Publico: desenvolvedores e analistas que ja escrevem SELECT com WHERE e GROUP BY. Pre-requisito: SQL Basico. Carga horaria: 16 horas. Objetivo: escrever consultas com JOINs e subconsultas e criar indices para acelerar relatorios."
+    },
+    {
+      "titulo": "Ementa Java Fundamentos",
+      "tipo": "EMENTA",
+      "curso": "Java Fundamentos",
+      "conteudo": "Nivel iniciante. Publico: quem esta comecando em programacao ou vem de outra linguagem. Pre-requisito: logica de programacao. Carga horaria: 20 horas. Na trilha Backend Java, vem antes de Spring Boot para Iniciantes."
+    },
+    {
+      "titulo": "Ementa Spring Boot para Iniciantes",
+      "tipo": "EMENTA",
+      "curso": "Spring Boot para Iniciantes",
+      "conteudo": "Nivel iniciante em Spring. Publico: desenvolvedores que ja programam em Java. Pre-requisito: Java Fundamentos (orientacao a objetos e colecoes). Carga horaria: 24 horas. Objetivo: construir uma API REST com persistencia e testes."
+    },
+    {
+      "titulo": "Ementa Docker na Pratica",
+      "tipo": "EMENTA",
+      "curso": "Docker na Pratica",
+      "conteudo": "Nivel iniciante. Publico: desenvolvedores e analistas de infraestrutura. Pre-requisito: uso basico de terminal. Carga horaria: 12 horas. Na trilha DevOps, vem antes de Kubernetes Essencial."
+    },
+    {
+      "titulo": "Ementa Kubernetes Essencial",
+      "tipo": "EMENTA",
+      "curso": "Kubernetes Essencial",
+      "conteudo": "Nivel intermediario. Publico: quem ja empacota aplicacoes em containers. Pre-requisito: Docker na Pratica. Carga horaria: 20 horas. Objetivo: publicar e escalar aplicacoes em um cluster."
+    },
+    {
+      "titulo": "Ementa Lideranca de Equipes Tecnicas",
+      "tipo": "EMENTA",
+      "curso": "Lideranca de Equipes Tecnicas",
+      "conteudo": "Nivel avancado. Publico: lideres tecnicos e pessoas que vao assumir a lideranca de um time. Pre-requisito: Comunicacao e Lideranca. Carga horaria: 16 horas. Objetivo: conduzir o time, delegar e acompanhar o desenvolvimento de cada pessoa."
+    },
+    {
+      "titulo": "Trilha de Dados",
+      "tipo": "TRILHA",
+      "conteudo": "Ordem recomendada: 1. SQL Basico; 2. Modelagem de Dados Relacional; 3. SQL Avancado; 4. Python para Analise de Dados."
+    },
+    {
+      "titulo": "Trilha DevOps",
+      "tipo": "TRILHA",
+      "conteudo": "Ordem recomendada: 1. Git e GitHub no Dia a Dia; 2. Docker na Pratica; 3. CI/CD com GitHub Actions; 4. Kubernetes Essencial; 5. Fundamentos de Cloud AWS."
+    },
+    {
+      "titulo": "Matriz de Competencias de Tecnologia",
+      "tipo": "MATRIZ_COMPETENCIAS",
+      "conteudo": "sql: SQL Basico, SQL Avancado. modelagem: Modelagem de Dados Relacional. java: Java Fundamentos, Spring Boot para Iniciantes. api: APIs REST: Design e Boas Praticas. testes: Testes Automatizados com JUnit. git: Git e GitHub no Dia a Dia. containers: Docker na Pratica, Kubernetes Essencial. devops: CI/CD com GitHub Actions. cloud: Fundamentos de Cloud AWS. mensageria: Mensageria com RabbitMQ. seguranca: Seguranca em Aplicacoes Web. ia: Introducao a IA Generativa. agilidade: Scrum e Metodos Ageis. lideranca: Comunicacao e Lideranca, Lideranca de Equipes Tecnicas. conflitos: Gestao de Conflitos."
+    }
+  ]
+}

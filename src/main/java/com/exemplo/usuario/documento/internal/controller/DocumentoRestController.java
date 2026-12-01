@@ -51,7 +51,7 @@ public class DocumentoRestController {
         return service.atualizar(id, dto);
     }
 
-    // Endpoint chamado pelo RAG: devolve o texto completo do documento.
+    // Devolve o texto completo do documento (para o front ou para conferir o que o RAG indexou).
     @GetMapping(value = "/{id}/conteudo", produces = MediaType.TEXT_PLAIN_VALUE + ";charset=UTF-8")
     @Operation(summary = "Conteudo (texto) do documento")
     public String conteudo(@PathVariable Long id) {
