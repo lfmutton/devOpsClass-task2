@@ -10,3 +10,5 @@ langchain==0.3.30
 langchain-core==0.3.86
 langchain-community==0.3.31
 langchain-openai==0.3.35
+# worker da fila avaliacao.solicitada (mesma versao do ml-service)
+pika==1.3.2

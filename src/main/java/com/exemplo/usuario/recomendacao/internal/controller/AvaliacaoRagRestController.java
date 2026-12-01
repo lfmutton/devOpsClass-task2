@@ -1,6 +1,6 @@
 package com.exemplo.usuario.recomendacao.internal.controller;
 
-import com.exemplo.usuario.recomendacao.internal.client.JobAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRagDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RagTraceDTO;
 import com.exemplo.usuario.recomendacao.internal.service.AvaliacaoRagService;
@@ -38,24 +38,24 @@ public class AvaliacaoRagRestController {
         return avaliacao.listarTraces();
     }
 
-    // 202: a avaliacao roda em segundo plano no rag-evaluation; consulte pelo id do job.
+    // 202: a avaliacao vai para a fila avaliacao.solicitada; consulte pelo id.
     @PostMapping("/traces/{traceId}/avaliacao")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operation(summary = "Avaliar um trace com RAGAS (referencia opcional)")
-    public JobAvaliacao avaliar(@PathVariable Long traceId,
+    public AvaliacaoRagDTO avaliar(@PathVariable Long traceId,
                                 @RequestBody(required = false) AvaliacaoRequestDTO pedido) {
         return avaliacao.avaliar(traceId, pedido == null ? null : pedido.referencia());
     }
 
     @GetMapping("/avaliacoes")
     @Operation(summary = "Avaliacoes pedidas (mais novas primeiro)")
-    public List<JobAvaliacao> listarAvaliacoes() {
+    public List<AvaliacaoRagDTO> listarAvaliacoes() {
         return avaliacao.listarAvaliacoes();
     }
 
     @GetMapping("/avaliacoes/{jobId}")
-    @Operation(summary = "Resultado de uma avaliacao: running, completed (com as notas) ou failed")
-    public JobAvaliacao resultado(@PathVariable String jobId) {
+    @Operation(summary = "Resultado de uma avaliacao: PENDENTE, EM_EXECUCAO, CONCLUIDA (com as notas) ou FALHOU")
+    public AvaliacaoRagDTO resultado(@PathVariable String jobId) {
         return avaliacao.resultado(jobId);
     }
 }

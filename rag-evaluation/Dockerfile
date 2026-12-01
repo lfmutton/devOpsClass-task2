@@ -15,13 +15,14 @@ RUN useradd --create-home --uid 1000 avaliacao \
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+# app.py tem o avaliar() (RAGAS + Gemini); worker/ consome a fila avaliacao.solicitada
 COPY app.py .
+COPY worker ./worker
 
 USER avaliacao
 
-# resultados das avaliacoes (um JSON por job)
+# ids das mensagens ja processadas (idempotencia)
 VOLUME /data
-EXPOSE 8000
 
-# um processo so: o job roda numa thread do proprio processo
-CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+# worker da fila: uma avaliacao por vez, com retry e DLQ (padrao do ml-worker)
+CMD ["python", "-m", "worker"]
