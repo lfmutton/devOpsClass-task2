@@ -9,6 +9,8 @@
         /* So o que a pagina precisa alem do style.css: barras das notas e cartoes do resumo. */
         /* min-width 0: sem isso a tabela larga empurra a pagina; assim ela rola dentro da .tabela-scroll */
         .conteudo { min-width: 0; }
+        /* varios paineis empilhados: cada um so com a altura do seu conteudo */
+        .conteudo > .painel-tabela { flex: none; margin-bottom: 24px; }
         .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 8px; }
         .cartao { border: 1px solid var(--hairline); border-radius: var(--raio-md); padding: 14px 16px; background: var(--canvas); }
         .cartao span { display: block; color: var(--muted); font-size: 13px; }

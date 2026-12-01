@@ -61,7 +61,8 @@ function motivoDaFalha(erro) {
 
 function selo(status) {
     const span = document.createElement("span");
-    span.className = "badge";
+    // cores do tema: liberado = verde, bloqueado = vermelho, pendente = amarelo
+    span.className = "badge " + ({ completed: "liberado", failed: "bloqueado", running: "pendente" }[status] || "neutro");
     span.textContent = { running: "calculando", completed: "concluída", failed: "falhou" }[status] || status;
     return span;
 }
