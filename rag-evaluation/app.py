@@ -26,7 +26,7 @@ METRICAS_COM_REFERENCIA = ["context_precision", "context_recall"]
 # Limites para o job nao ficar "running" para sempre (ex.: cota do Gemini esgotada, 429).
 # Estourou? O job vira "failed" com o erro, e o core mostra isso.
 TENTATIVAS = int(os.getenv("RAGAS_MAX_RETRIES", "2"))
-TIMEOUT_SEGUNDOS = int(os.getenv("RAGAS_TIMEOUT_SECONDS", "60"))
+TIMEOUT_SEGUNDOS = int(os.getenv("RAGAS_TIMEOUT_SECONDS", "120"))
 
 STORE = Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parent / "data"))) / "experiments"
 STORE.mkdir(parents=True, exist_ok=True)
@@ -120,7 +120,7 @@ def avaliar(req: EvaluateRequest) -> dict:
         metricas += [context_precision, context_recall]
 
     juiz = ChatGoogleGenerativeAI(
-        model=os.getenv("RAGAS_JUDGE_MODEL", os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")),
+        model=os.getenv("RAGAS_JUDGE_MODEL", "gemini-3.1-flash-lite"),
         google_api_key=chave,
         temperature=0,
         max_retries=TENTATIVAS,
