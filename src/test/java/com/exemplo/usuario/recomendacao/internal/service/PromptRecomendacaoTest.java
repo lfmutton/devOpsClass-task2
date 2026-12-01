@@ -65,4 +65,10 @@ class PromptRecomendacaoTest {
     void regrasDizemQueDocumentoNaoERecomendado() {
         assertThat(PromptRecomendacao.REGRAS).contains("Documentos de apoio nunca sao recomendados");
     }
+
+    @Test
+    void regrasPedemParaUsarNivelEPreRequisitoDaEmenta() {
+        // os documentos so valem a pena se o motivo aproveitar o que esta escrito neles
+        assertThat(PromptRecomendacao.REGRAS).contains("cite esse nivel ou pre-requisito no motivo");
+    }
 }
