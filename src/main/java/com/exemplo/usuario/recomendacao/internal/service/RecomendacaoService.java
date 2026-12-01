@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
@@ -19,10 +17,7 @@ import org.springframework.stereotype.Service;
 @ConditionalOnProperty(name = "plataforma.rag.habilitado", havingValue = "true", matchIfMissing = true)
 public class RecomendacaoService {
 
-    static final int TOP_K = 5;
-    static final String FILTRO_CURSOS = "origem == 'CURSO'";
-
-    private final VectorStore vectorStore;
+    private final BuscaRag busca;
     private final ChatClient chatClient;
     private final RagTraceRepository traces;
 
@@ -30,46 +25,32 @@ public class RecomendacaoService {
     // O RagTraceRepository guarda a evidencia de cada recomendacao para a avaliacao (RAGAS).
     public RecomendacaoService(VectorStore vectorStore, ChatClient.Builder chatClientBuilder,
                                RagTraceRepository traces) {
-        this.vectorStore = vectorStore;
+        this.busca = new BuscaRag(vectorStore);
         this.chatClient = chatClientBuilder.build();
         this.traces = traces;
     }
 
     public RecomendacaoResponseDTO recomendar(RecomendacaoRequestDTO pedido) {
-        List<Document> recuperados = buscar(pedido);
-        if (recuperados.isEmpty()) {
+        // R do RAG: cursos candidatos + trechos de documentos desses cursos (ver BuscaRag).
+        ContextoRag contexto = busca.buscar(PromptRecomendacao.consulta(pedido));
+        if (contexto.cursos().isEmpty()) {
             return new RecomendacaoResponseDTO(List.of());
         }
-        List<RespostaGemini.Sugestao> sugestoes = gerar(pedido, recuperados);
+        List<RespostaGemini.Sugestao> sugestoes = gerar(pedido, contexto);
         RecomendacaoResponseDTO resposta =
-                new RecomendacaoResponseDTO(ValidadorRecomendacao.validar(sugestoes, recuperados));
+                new RecomendacaoResponseDTO(ValidadorRecomendacao.validar(sugestoes, contexto));
         // Guarda a evidencia (pergunta, contextos e resposta) para o servico de avaliacao.
-        traces.save(TraceRecomendacao.de(pedido, recuperados, resposta));
+        traces.save(TraceRecomendacao.de(pedido, contexto.todos(), resposta));
         return resposta;
     }
 
-    // R do RAG: busca por similaridade (gera o embedding da consulta com o Gemini).
-    // So cursos: os trechos de documentos tambem estao no pgvector, mas nao sao cursos
-    // (um documento geral nem tem cursoId) e nao podem virar recomendacao.
-    private List<Document> buscar(RecomendacaoRequestDTO pedido) {
-        try {
-            return vectorStore.similaritySearch(SearchRequest.builder()
-                    .query(PromptRecomendacao.consulta(pedido))
-                    .topK(TOP_K)
-                    .filterExpression(FILTRO_CURSOS)
-                    .build());
-        } catch (RuntimeException e) {
-            throw new RagIndisponivelException("Busca semantica indisponivel", e);
-        }
-    }
-
     // G do RAG: o Gemini escolhe entre os cursos recuperados e devolve JSON no formato RespostaGemini.
-    private List<RespostaGemini.Sugestao> gerar(RecomendacaoRequestDTO pedido, List<Document> recuperados) {
+    private List<RespostaGemini.Sugestao> gerar(RecomendacaoRequestDTO pedido, ContextoRag contexto) {
         RespostaGemini resposta;
         try {
             resposta = chatClient.prompt()
                     .system(PromptRecomendacao.REGRAS)
-                    .user(PromptRecomendacao.mensagem(pedido, recuperados))
+                    .user(PromptRecomendacao.mensagem(pedido, contexto))
                     .call()
                     .entity(RespostaGemini.class);
         } catch (RuntimeException e) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -57,6 +58,18 @@ class RecomendacaoServiceTest {
         service = new RecomendacaoService(vectorStore, chatClientBuilder, traces);
     }
 
+    // 1a busca (cursos) e 2a busca (documentos) tem filtros diferentes
+    private void buscaDevolve(List<Document> cursos, List<Document> documentos) {
+        when(vectorStore.similaritySearch(argThat((SearchRequest b) -> b != null && !ehBuscaDeDocumentos(b))))
+                .thenReturn(cursos);
+        when(vectorStore.similaritySearch(argThat((SearchRequest b) -> b != null && ehBuscaDeDocumentos(b))))
+                .thenReturn(documentos);
+    }
+
+    private static boolean ehBuscaDeDocumentos(SearchRequest busca) {
+        return busca.getFilterExpression().toString().contains("DOCUMENTO");
+    }
+
     private void geminiResponde(RespostaGemini resposta) {
         when(chatClient.prompt().system(anyString()).user(anyString()).call().entity(RespostaGemini.class))
                 .thenReturn(resposta);
@@ -64,7 +77,7 @@ class RecomendacaoServiceTest {
 
     @Test
     void recomendaSoOsCursosQueVieramDaBusca() {
-        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(recuperados);
+        buscaDevolve(recuperados, List.of());
         geminiResponde(new RespostaGemini(List.of(
                 new Sugestao(1L, "Base para SQL"), new Sugestao(99L, "inventado"))));
 
@@ -83,7 +96,7 @@ class RecomendacaoServiceTest {
         ArgumentCaptor<SearchRequest> busca = ArgumentCaptor.forClass(SearchRequest.class);
         verify(vectorStore).similaritySearch(busca.capture());
         assertThat(busca.getValue().getQuery()).isEqualTo("Nivel INICIANTE. Competencias: sql");
-        assertThat(busca.getValue().getTopK()).isEqualTo(RecomendacaoService.TOP_K);
+        assertThat(busca.getValue().getTopK()).isEqualTo(BuscaRag.TOP_K);
     }
 
     @Test
@@ -109,7 +122,7 @@ class RecomendacaoServiceTest {
 
     @Test
     void respostaVaziaDoGeminiDevolveListaVazia() {
-        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(recuperados);
+        buscaDevolve(recuperados, List.of());
         geminiResponde(null);
 
         assertThat(service.recomendar(pedido).cursos()).isEmpty();
@@ -117,7 +130,7 @@ class RecomendacaoServiceTest {
 
     @Test
     void falhaDoGeminiViraRagIndisponivel() {
-        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(recuperados);
+        buscaDevolve(recuperados, List.of());
         when(chatClient.prompt().system(anyString()).user(anyString()).call().entity(RespostaGemini.class))
                 .thenThrow(new RuntimeException("503 do Google"));
 
@@ -136,7 +149,7 @@ class RecomendacaoServiceTest {
 
     @Test
     void deveGravarOTraceDaRecomendacao() {
-        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(recuperados);
+        buscaDevolve(recuperados, List.of());
         geminiResponde(new RespostaGemini(List.of(new Sugestao(1L, "Base de SQL"))));
 
         service.recomendar(pedido);
@@ -145,6 +158,23 @@ class RecomendacaoServiceTest {
         verify(traces).save(trace.capture());
         assertThat(trace.getValue().getContextos()).containsExactly("Curso: SQL Avancado");
         assertThat(trace.getValue().getResposta()).contains("SQL Avancado").contains("Base de SQL");
+    }
+
+    @Test
+    void documentosDeApoioVaoParaAsFontesEParaOTrace() {
+        // o RAGAS precisa julgar a resposta contra TUDO o que o Gemini viu, inclusive a ementa
+        var ementa = new Document("Documento: Ementa SQL. Trecho: Pre-requisito: SELECT basico",
+                Map.of("cursoId", 1, "titulo", "Ementa SQL", "origem", "DOCUMENTO"));
+        buscaDevolve(recuperados, List.of(ementa));
+        geminiResponde(new RespostaGemini(List.of(new Sugestao(1L, "Exige SELECT basico"))));
+
+        RecomendacaoResponseDTO resposta = service.recomendar(pedido);
+
+        assertThat(resposta.cursos().get(0).fontes()).extracting("titulo").containsExactly("SQL Avancado", "Ementa SQL");
+        ArgumentCaptor<RagTrace> trace = ArgumentCaptor.forClass(RagTrace.class);
+        verify(traces).save(trace.capture());
+        assertThat(trace.getValue().getContextos())
+                .containsExactly("Curso: SQL Avancado", "Documento: Ementa SQL. Trecho: Pre-requisito: SELECT basico");
     }
 
     @Test

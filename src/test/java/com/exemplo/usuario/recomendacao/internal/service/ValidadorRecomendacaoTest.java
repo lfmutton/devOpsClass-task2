@@ -22,7 +22,7 @@ class ValidadorRecomendacaoTest {
     @Test
     void aceitaCursoQueVeioDaBuscaComTituloEFonte() {
         List<CursoRecomendadoDTO> cursos = ValidadorRecomendacao.validar(
-                List.of(new Sugestao(1L, "Precisa de SQL")), recuperados);
+                List.of(new Sugestao(1L, "Precisa de SQL")), ContextoRag.soCursos(recuperados));
 
         assertThat(cursos).hasSize(1);
         assertThat(cursos.get(0).titulo()).isEqualTo("SQL Avancado");
@@ -33,7 +33,7 @@ class ValidadorRecomendacaoTest {
     @Test
     void descartaCursoInventadoPeloGemini() {
         List<CursoRecomendadoDTO> cursos = ValidadorRecomendacao.validar(
-                List.of(new Sugestao(99L, "curso que nao existe")), recuperados);
+                List.of(new Sugestao(99L, "curso que nao existe")), ContextoRag.soCursos(recuperados));
 
         assertThat(cursos).isEmpty();
     }
@@ -41,7 +41,7 @@ class ValidadorRecomendacaoTest {
     @Test
     void removeRepetidosEMantemAOrdem() {
         List<CursoRecomendadoDTO> cursos = ValidadorRecomendacao.validar(List.of(
-                new Sugestao(2L, "a"), new Sugestao(1L, "b"), new Sugestao(2L, "c")), recuperados);
+                new Sugestao(2L, "a"), new Sugestao(1L, "b"), new Sugestao(2L, "c")), ContextoRag.soCursos(recuperados));
 
         assertThat(cursos).extracting(CursoRecomendadoDTO::cursoId).containsExactly(2L, 1L);
     }
@@ -50,8 +50,29 @@ class ValidadorRecomendacaoTest {
     void limitaATresCursos() {
         List<CursoRecomendadoDTO> cursos = ValidadorRecomendacao.validar(List.of(
                         new Sugestao(1L, "a"), new Sugestao(2L, "b"), new Sugestao(3L, "c"), new Sugestao(4L, "d")),
-                recuperados);
+                ContextoRag.soCursos(recuperados));
 
         assertThat(cursos).hasSize(3);
+    }
+
+    @Test
+    void fontesTrazemOCursoESoOsDocumentosDele() {
+        var ementaSql = new Document("Ementa SQL: pre-requisito SELECT", Map.of("cursoId", 1, "titulo", "Ementa SQL"));
+        var trilhaGit = new Document("Trilha Git", Map.of("cursoId", 3, "titulo", "Trilha Git"));
+        var contexto = new ContextoRag(recuperados, List.of(ementaSql, trilhaGit));
+
+        List<CursoRecomendadoDTO> cursos = ValidadorRecomendacao.validar(
+                List.of(new Sugestao(1L, "Precisa de SQL")), contexto);
+
+        assertThat(cursos.get(0).fontes()).extracting("titulo").containsExactly("SQL Avancado", "Ementa SQL");
+    }
+
+    @Test
+    void documentoNuncaViraRecomendacao() {
+        // mesmo que o Gemini devolva o id de um documento, so cursos da busca passam
+        var politica = new Document("Politica", Map.of("titulo", "Politica", "origem", "DOCUMENTO"));
+        var contexto = new ContextoRag(recuperados, List.of(politica));
+
+        assertThat(ValidadorRecomendacao.validar(List.of(new Sugestao(77L, "politica")), contexto)).isEmpty();
     }
 }
