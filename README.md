@@ -1,193 +1,555 @@
-# usuario-api-v2
+# Plataforma de Formação Inteligente
 
-Evolução didática da aplicação Spring Boot, agora preparada para **PostgreSQL + Docker**.
+Plataforma de educação corporativa:
+- cadastra colaboradores e cursos;
+- classifica o nível de cada colaborador com **Machine Learning**;
+- recomenda cursos com **IA generativa (RAG)**;
+- executa tarefas de orientação por meio de **agentes** com permissões restritas.
 
-## O que mudou
+- **Código-fonte:** https://github.com/lfmutton/devOpsClass-task2
+- **Histórico de commits:** https://github.com/lfmutton/devOpsClass-task2/commits/main
 
-- a aplicação continua com a mesma estrutura didática de domínio, DTO, service, repository e controller
-- foi adicionada dependência do **PostgreSQL**
-- a configuração foi separada por **profiles**
-- foi criado um **Dockerfile** para empacotar a API
-- foi criado um **docker-compose.yml** para subir **aplicação + banco PostgreSQL + pgAdmin**
-- o profile padrão passou a ser `postgres`
-- o profile `h2` foi mantido apenas como apoio didático/local
+**Arquitetura:** monólito modular híbrido.
+- **Core de negócio:** Spring Boot com Spring Modulith.
+- **Serviços Python:** ML e avaliação do RAG.
+- **Comunicação:** REST nas consultas síncronas e RabbitMQ nos processos longos.
+- **Entrada:** um API Gateway (Nginx) é a porta única da aplicação.
 
-## Profiles disponíveis
+**Sumário:**
+1. [Como executar](#1-como-executar)
+2. [C4 — Nível 1: Contexto](#2-c4--nível-1-contexto)
+3. [C4 — Nível 2: Contêineres](#3-c4--nível-2-contêineres)
+4. [C4 — Nível 3: Componentes](#4-c4--nível-3-componentes)
+5. [C4 — Nível 4: Código](#5-c4--nível-4-código)
+6. [Diagramas dinâmicos (fluxos principais)](#6-diagramas-dinâmicos-fluxos-principais)
+7. [Mensageria (RabbitMQ)](#7-mensageria-rabbitmq)
+8. [Requisitos e onde são atendidos](#8-requisitos-e-onde-são-atendidos)
+9. [Estrutura do repositório](#9-estrutura-do-repositório)
+10. [Testes](#10-testes)
+11. [Documentação complementar](#11-documentação-complementar)
 
-### 1) Profile padrão: PostgreSQL
-A aplicação sobe usando PostgreSQL por padrão.
+---
 
-Principais variáveis:
+## 1. Como executar
 
-- `SPRING_PROFILES_ACTIVE=postgres`
-- `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/usuario_db`
-- `SPRING_DATASOURCE_USERNAME=postgres`
-- `SPRING_DATASOURCE_PASSWORD=postgres`
-
-### 2) Profile opcional: H2
-Se quiser voltar ao banco em memória apenas para estudo local:
-
-```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=h2
-```
-
-## Como executar com Docker
-
-Primeiro copie o `.env.example` pra `.env` e preencha as senhas:
-
-```bash
-cp .env.example .env
-```
-
-Só a infra (Postgres com pgvector, RabbitMQ e pgAdmin):
+Pré-requisito: Docker com Docker Compose. Na raiz do repositório:
 
 ```bash
-docker compose up -d
+docker compose up --build
 ```
 
-Infra + ML (API de classificação e worker de treinamento):
+Esse comando sobe a aplicação inteira: infraestrutura, core, gateway, ML e avaliação do RAG.
+- **Não precisa de `.env`:** todas as variáveis têm valor padrão de desenvolvimento.
+- **O `.env` é opcional:** copie o `.env.example` se quiser trocar senhas ou colocar a `LLM_API_KEY`.
+- **Sem a chave da LLM**, tudo sobe normalmente e só o RAG (`/api/recomendacoes`) responde 503.
 
-```bash
-docker compose --profile ml up -d --build
+| Acesso | Endereço |
+|---|---|
+| **Aplicação (gateway, entrada única)** | http://localhost:8080 |
+| Front-end | http://localhost:8080/index.html |
+| Swagger do core | http://localhost:8080/swagger-ui.html |
+| ML pelo gateway | http://localhost:8080/ml/health |
+| ML direto (usado pelo teste de carga) | http://localhost:8000/health e http://localhost:8000/docs |
+| Painel do RabbitMQ | http://localhost:15672 (usuário `plataforma`, senha `plataforma`) |
+| pgAdmin | http://localhost:5050 (`admin@example.com` / `admin`) |
+| PostgreSQL | `localhost:5432`, banco `plataforma_db` (`plataforma` / `plataforma`) |
+
+**Login do core** (HTTP Basic, em `/api/**`): usuário `admin`, senha `123456`.
+
+Para parar, use `docker compose down`. Para apagar também os dados (volumes), use `docker compose down -v`.
+
+> **pgAdmin:** para registrar o servidor, use o host `postgres` (o nome do serviço no compose, e não `localhost`), a porta `5432` e as credenciais do banco acima.
+
+---
+
+## 2. C4 — Nível 1: Contexto
+
+Mostra quem usa a plataforma e com quais sistemas externos ela conversa.
+
+```mermaid
+flowchart TB
+    colab(["<b>Colaborador</b><br/>[Pessoa]<br/>Faz a avaliação de competências<br/>e recebe recomendações de cursos"])
+    rh(["<b>Gestor / RH</b><br/>[Pessoa]<br/>Cadastra cursos e documentos,<br/>pede treinamento do modelo<br/>e cria tarefas para os agentes"])
+
+    plataforma["<b>Plataforma de Formação Inteligente</b><br/>[Sistema]<br/>Cadastro, avaliação, classificação de nível (ML),<br/>recomendação de cursos (RAG) e agentes"]
+
+    gemini["<b>Google Gemini</b><br/>[Sistema externo]<br/>LLM e embeddings"]
+    agente["<b>Agente de IA</b><br/>[Sistema externo]<br/>Executa tarefas de orientação<br/>e acompanhamento"]
+
+    colab -- "Usa<br/>[HTTP]" --> plataforma
+    rh -- "Administra<br/>[HTTP]" --> plataforma
+    plataforma -- "Gera recomendações e embeddings,<br/>julga a qualidade do RAG<br/>[HTTPS / API]" --> gemini
+    plataforma -- "Envia tarefa com token<br/>de escopo restrito<br/>[AMQP]" --> agente
+    agente -- "Age só pelas ferramentas do core<br/>[HTTP + Bearer token]" --> plataforma
+
+    classDef pessoa fill:#08427b,stroke:#052e56,color:#fff
+    classDef sistema fill:#1168bd,stroke:#0b4884,color:#fff
+    classDef externo fill:#999999,stroke:#6b6b6b,color:#fff
+    class colab,rh pessoa
+    class plataforma sistema
+    class gemini,agente externo
 ```
 
-Tudo (infra + ML + core):
+| Elemento | Papel |
+|---|---|
+| Colaborador | Responde a avaliação de competências e recebe a classificação de nível e as recomendações de cursos |
+| Gestor / RH | Cadastra cursos e documentos institucionais, solicita o treinamento do modelo, registra consentimentos e cria tarefas para os agentes |
+| Google Gemini | LLM usada para gerar as recomendações, os embeddings e também como juiz na avaliação do RAG. A chave fica só no `.env` ou nos *secrets* |
+| Agente de IA | Recebe tarefas pela fila `tarefa.agente` e só pode agir chamando as ferramentas do core com um token de escopo restrito. Nunca acessa o banco. O consumidor dessa fila ainda está em definição pelo grupo (ver `contracts/README.md`) |
 
-```bash
-docker compose --profile app up -d --build
+---
+
+## 3. C4 — Nível 2: Contêineres
+
+Reflete o [docker-compose.yml](docker-compose.yml). Cada caixa é um contêiner.
+
+```mermaid
+flowchart TB
+    colab(["<b>Colaborador</b><br/>[Pessoa]"])
+    rh(["<b>Gestor / RH</b><br/>[Pessoa]"])
+    gemini["<b>Google Gemini</b><br/>[Sistema externo]"]
+    agente["<b>Agente de IA</b><br/>[Sistema externo]"]
+
+    subgraph plataforma["Plataforma de Formação Inteligente — docker compose"]
+        gateway["<b>API Gateway</b><br/>[Nginx 1.27]<br/>porta 8080 — entrada única<br/>roteia por caminho, limita o RAG"]
+        core["<b>Core</b><br/>[Java 21, Spring Boot 3.5, Spring Modulith]<br/>regras de negócio, front-end estático,<br/>RAG, agentes, outbox"]
+        mlapi["<b>ml-service</b><br/>[Python 3.12, FastAPI, scikit-learn]<br/>POST /classificacoes<br/>hot reload do modelo"]
+        mlworker["<b>ml-worker</b><br/>[Python 3.12, pika]<br/>treina e versiona o modelo"]
+        rageval["<b>rag-evaluation</b><br/>[Python 3.12, RAGAS]<br/>avalia a qualidade do RAG"]
+        modelos[("<b>Repositório de modelos</b><br/>[Volume ml_modelos]<br/>v1, v2, ... + LATEST")]
+        rabbit[["<b>RabbitMQ 3.13</b><br/>[Broker de mensagens]<br/>filas duráveis + DLQ"]]
+        db[("<b>PostgreSQL 16 + pgvector</b><br/>[Banco de dados]<br/>dados de negócio + vetores do RAG")]
+        pgadmin["<b>pgAdmin 4</b><br/>[Administração do banco]"]
+    end
+
+    colab -- "HTTP :8080" --> gateway
+    rh -- "HTTP :8080" --> gateway
+    agente -- "/ferramentas/** [HTTP + Bearer]" --> gateway
+    gateway -- "/, /api/**, /ferramentas/**<br/>[HTTP]" --> core
+    gateway -- "/ml/**<br/>[HTTP]" --> mlapi
+    core -- "POST /classificacoes<br/>[REST, timeout 1,5 s, circuit breaker]" --> mlapi
+    core -- "JPA / JDBC + pgvector" --> db
+    core -- "publica e consome<br/>[AMQP, outbox]" --> rabbit
+    core -- "chat + embeddings<br/>[HTTPS]" --> gemini
+    rabbit -- "treinamento.solicitado" --> mlworker
+    mlworker -- "treinamento.status" --> rabbit
+    mlworker -- "grava versão nova" --> modelos
+    mlapi -- "lê LATEST e carrega" --> modelos
+    rabbit -- "avaliacao.solicitada" --> rageval
+    rageval -- "avaliacao.status" --> rabbit
+    rageval -- "juiz RAGAS<br/>[HTTPS]" --> gemini
+    rabbit -- "tarefa.agente" --> agente
+    pgadmin -- "PostgreSQL" --> db
+
+    classDef pessoa fill:#08427b,stroke:#052e56,color:#fff
+    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
+    classDef externo fill:#999999,stroke:#6b6b6b,color:#fff
+    class colab,rh pessoa
+    class gateway,core,mlapi,mlworker,rageval,modelos,rabbit,db,pgadmin container
+    class gemini,agente externo
 ```
 
-- API: `http://localhost:8080`
-- ML: `http://localhost:8000/health`
-- Postgres: `localhost:5432`
-- RabbitMQ: `localhost:5672`, painel em `http://localhost:15672`
-- pgAdmin: `http://localhost:5050`
+| Contêiner | Tecnologia | Responsabilidade |
+|---|---|---|
+| **gateway** | Nginx 1.27 ([gateway/nginx.conf](gateway/nginx.conf)) | Porta única de entrada (8080). Manda `/ml/**` para o ml-service e o resto para o core. Limita `/api/recomendacoes` a 5 req/s por cliente, para proteger a cota do Gemini. O core não publica porta: só é alcançado pelo gateway |
+| **core** | Java 21, Spring Boot 3.5, Spring Modulith, Spring AI, Resilience4j | Monólito modular com as regras de negócio. Também serve o front-end estático (`src/main/resources/static`), faz o RAG (pgvector + Gemini), controla consentimento e auditoria dos agentes e publica mensagens pelo *transactional outbox* |
+| **ml-service** | Python 3.12, FastAPI, scikit-learn ([ml-service/](ml-service/)) | `POST /classificacoes`: devolve nível, confiança e versão do modelo. Troca de modelo sem reiniciar (hot reload pelo arquivo `LATEST`) |
+| **ml-worker** | Mesma imagem do ml-service, `python -m app.worker` | Consome `treinamento.solicitado`, treina, salva a nova versão e publica `treinamento.status`. É idempotente, faz 3 novas tentativas com backoff e manda para a DLQ depois disso. Aceita `--scale` |
+| **rag-evaluation** | Python 3.12, RAGAS ([rag-evaluation/](rag-evaluation/)) | Consome `avaliacao.solicitada`, calcula as métricas do RAG (faithfulness, answer relevancy...) com o Gemini como juiz e publica `avaliacao.status` |
+| **RabbitMQ** | RabbitMQ 3.13 com painel de administração | Filas duráveis, *ack* manual e Dead Letter Queue em todas as filas |
+| **PostgreSQL** | PostgreSQL 16 com a extensão pgvector | Tabelas de negócio e, no schema `rag`, a tabela de vetores do RAG (índice HNSW, distância cosseno) |
+| **pgAdmin** | pgAdmin 4 | Inspeção do banco em desenvolvimento |
 
-Usuários e senhas ficam no `.env`. Sem `LLM_API_KEY` o core sobe normal, só o RAG (`/api/recomendacoes`) responde 503.
+Volumes: `postgres_data`, `rabbitmq_data`, `pgadmin_data`, `ml_modelos` (repositório de modelos, compartilhado entre ml-service e ml-worker) e `rag_avaliacoes` (resultados do RAGAS).
 
-## Como executar sem Docker
+---
 
-### Opção A: usando PostgreSQL local
+## 4. C4 — Nível 3: Componentes
 
-```bash
-mvn spring-boot:run
+### 4.1 Core (módulos do Spring Modulith)
+
+Cada módulo é um pacote em `src/main/java/com/exemplo/usuario/`:
+- o pacote base é a **API pública** do módulo;
+- o subpacote `internal` é privado.
+
+O Spring Modulith verifica essas fronteiras nos testes.
+
+Nas setas do diagrama:
+- linha cheia = chamada à API pública de outro módulo;
+- linha tracejada = evento interno;
+- linha grossa = integração externa.
+
+```mermaid
+flowchart TB
+    gateway["<b>API Gateway</b><br/>[Nginx]"]
+    mlapi["<b>ml-service</b>"]
+    rabbit[["<b>RabbitMQ</b>"]]
+    db[("<b>PostgreSQL + pgvector</b>")]
+    gemini["<b>Google Gemini</b>"]
+
+    subgraph core["Core — monólito modular"]
+        shared["<b>shared</b><br/>Segurança (HTTP Basic), Swagger,<br/>erros globais, <b>Outbox</b>"]
+        usuario["<b>usuario</b><br/>Cadastro de usuários"]
+        curso["<b>curso</b><br/>Catálogo de cursos"]
+        matricula["<b>matricula</b><br/>Matrícula e conclusão"]
+        assinatura["<b>assinatura</b><br/>Plano e créditos"]
+        mensalidade["<b>mensalidade</b><br/>Status da mensalidade"]
+        documento["<b>documento</b><br/>Documentos institucionais<br/>(ementas, trilhas, políticas)"]
+        recomendacao["<b>recomendacao</b><br/>RAG: indexação, busca,<br/>geração e avaliação"]
+        classificacao["<b>classificacao</b><br/>Cliente do ML com timeout,<br/>circuit breaker e fallback"]
+        treinamento["<b>treinamento</b><br/>Solicitação 202 + status<br/>do treino do modelo"]
+        agente["<b>agente</b><br/>Consentimento, token por tarefa,<br/>ferramentas e auditoria"]
+    end
+
+    gateway --> shared
+    matricula -- "UsuarioApi" --> usuario
+    matricula -- "CursoService" --> curso
+    matricula -- "AssinaturaService" --> assinatura
+    usuario -- "AssinaturaService" --> assinatura
+    mensalidade -- "UsuarioApi" --> usuario
+    mensalidade -. "UsuarioCriadoEvent" .-> usuario
+    documento -- "CursoService" --> curso
+    recomendacao -- "CursoService, DocumentoService" --> documento
+    recomendacao -. "CursoCriadoEvent" .-> curso
+    recomendacao -. "DocumentoPublicadoEvent" .-> documento
+    treinamento -- "Outbox" --> shared
+    agente -- "Outbox" --> shared
+    recomendacao -- "Outbox" --> shared
+
+    classificacao == "POST /classificacoes" ==> mlapi
+    shared == "OutboxPublisher [AMQP]" ==> rabbit
+    rabbit == "treinamento.status" ==> treinamento
+    rabbit == "avaliacao.status" ==> recomendacao
+    recomendacao == "chat + embeddings" ==> gemini
+    core == "JPA + pgvector" ==> db
+
+    classDef modulo fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
+    class shared,usuario,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
+    class gateway,mlapi,rabbit,db,gemini externo
 ```
 
-### Opção B: usando H2 apenas para estudo
+| Módulo | Responsabilidade | Endpoints principais |
+|---|---|---|
+| `shared` | Segurança, OpenAPI, tratamento global de erros e **Outbox** (`Outbox.registrar` dentro da transação; o `OutboxPublisher` publica depois do commit, com *publisher confirm*). Não depende de ninguém | `/home` |
+| `usuario` | Cadastro de usuários. Publica `UsuarioCriadoEvent` | `GET/POST /api/usuarios` |
+| `curso` | Catálogo de cursos. Publica `CursoCriadoEvent` | `GET/POST /api/cursos` |
+| `matricula` | Matrícula, conclusão e nota | `/api/matriculas/**` |
+| `assinatura` / `mensalidade` | Plano, créditos e situação da mensalidade | `PUT /api/usuarios/{id}/mensalidade` |
+| `documento` | Documentos institucionais que o RAG consulta. Publica `DocumentoPublicadoEvent` | `GET/POST/PUT /api/documentos` |
+| `recomendacao` | Indexa cursos e documentos no pgvector (quando chegam os eventos), busca os trechos relevantes, gera a recomendação com o Gemini, valida a resposta e guarda o *trace* sem dados pessoais. Pede a avaliação RAGAS pela fila. Sem `LLM_API_KEY`, responde 503 (`RagDesligadoController`) | `POST /api/recomendacoes`, `/api/recomendacoes/traces`, `/api/recomendacoes/avaliacoes` |
+| `classificacao` | `ClassificacaoClient`, a API pública usada pela avaliação. Chama o ml-service com timeout de 1,5 s e circuit breaker. Quando o ML falha, devolve `disponivel=false` em vez de lançar erro. Quando o ML responde 400, lança `ClassificacaoRecusadaException` | — (uso interno) |
+| `treinamento` | Grava a solicitação, responde **202** e publica `treinamento.solicitado` pelo outbox. Consome `treinamento.status` de forma idempotente, ignorando status atrasado | `POST /api/treinamentos`, `GET /api/treinamentos/{id}` |
+| `agente` | Consentimento do colaborador. Cria a tarefa e gera um JWT por tarefa, só com os escopos consentidos (válido por 2 h). Ferramentas para o agente, onde toda chamada confere escopo e consentimento e vai para a auditoria | `/api/consentimentos`, `POST /api/agentes/tarefas`, `GET /api/agentes/auditoria`, `POST /ferramentas/colaboradores/{id}/lembretes` |
 
-```bash
-mvn spring-boot:run -Dspring-boot.run.profiles=h2
+> Os módulos `colaborador` e `avaliacao` (cadastro do colaborador e avaliação de competências, pessoa 1) ainda não estão na `main`. Quando entrarem, a `avaliacao` vai usar o `ClassificacaoClient` acima.
+
+### 4.2 ml-service
+
+```mermaid
+flowchart TB
+    core["<b>Core</b><br/>(ClassificacaoClient)"]
+    gateway["<b>API Gateway</b>"]
+    rabbit[["<b>RabbitMQ</b>"]]
+    modelos[("<b>Volume ml_modelos</b>")]
+
+    subgraph api["ml-service (API)"]
+        endpoint["<b>main.py</b><br/>[FastAPI]<br/>POST /classificacoes, GET /health<br/>erro 400 / 503 do contrato"]
+        carregador["<b>CarregadorModelo</b><br/>[inferencia.py]<br/>hot reload pelo LATEST"]
+        features["<b>features.py</b><br/>estatísticas das notas<br/>(não usa o colaboradorId)"]
+    end
+
+    subgraph worker["ml-worker"]
+        rabbitpy["<b>rabbit.py</b><br/>[pika]<br/>prefetch 1, ack manual,<br/>publisher confirms"]
+        processador["<b>ProcessadorTreinamento</b><br/>idempotência, novas tentativas, DLQ"]
+        processados[("<b>RegistroProcessados</b><br/>[SQLite]<br/>ids já processados")]
+        treino["<b>treino.py</b><br/>StandardScaler + LogisticRegression"]
+    end
+
+    repo["<b>RepositorioModelos</b><br/>[repositorio.py]<br/>versões v1, v2... + troca atômica do LATEST"]
+
+    core -- "REST" --> endpoint
+    gateway -- "/ml/**" --> endpoint
+    endpoint --> carregador
+    endpoint --> features
+    carregador --> repo
+    rabbit -- "treinamento.solicitado" --> rabbitpy
+    rabbitpy --> processador
+    processador --> processados
+    processador --> treino
+    treino --> repo
+    processador -- "treinamento.status<br/>ou retry.N" --> rabbit
+    repo --> modelos
+
+    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
+    classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
+    class endpoint,carregador,features,rabbitpy,processador,processados,treino,repo comp
+    class core,gateway,rabbit,modelos externo
 ```
 
-## Acessos
+Mais detalhes, incluindo a topologia das filas e o teste de carga, estão em [ml-service/README.md](ml-service/README.md).
 
-- Front simples: `http://localhost:8080/index.html`
-- Home MVC: `http://localhost:8080/home`
-- Swagger: `http://localhost:8080/swagger-ui/index.html`
+### 4.3 rag-evaluation
 
-## Login HTTP Basic
+| Componente | Responsabilidade |
+|---|---|
+| `worker/rabbit.py` e `worker/processador.py` | Consome `avaliacao.solicitada`. É idempotente e, em caso de 429, 5xx ou timeout do Gemini, faz até 3 novas tentativas com backoff de 30, 60 e 120 s. Depois disso, manda para a DLQ |
+| `app.py` | Calcula as métricas RAGAS. `faithfulness` e `answer_relevancy` rodam sempre; `context_precision` e `context_recall` só rodam quando há resposta de referência |
+| Volume `rag_avaliacoes` | Guarda os resultados das avaliações |
 
-- usuário: `admin`
-- senha: `123456`
+Ele usa como juiz um modelo diferente do que gera as respostas (`RAGAS_JUDGE_MODEL`), para o Gemini não julgar a si mesmo.
 
-## Acesso ao pgAdmin
+---
 
-Acesse `http://localhost:5050` com `PGADMIN_EMAIL` e `PGADMIN_PASSWORD` do `.env`.
+## 5. C4 — Nível 4: Código
 
-### Como registrar o servidor no pgAdmin
+### 5.1 Classificação de nível (core → ml-service)
 
-Ao abrir o pgAdmin pela primeira vez, cadastre uma nova conexão com estes dados:
-
-- Name: `Postgres Docker`
-- Host name/address: `postgres`
-- Port: `5432`
-- Maintenance database: valor de `POSTGRES_DB`
-- Username: valor de `POSTGRES_USER`
-- Password: valor de `POSTGRES_PASSWORD`
-
-> Importante: dentro do Docker Compose, o host do banco é `postgres`, porque esse é o nome do serviço e também o hostname fixado no compose. Não use `db` nem `localhost` dentro do pgAdmin.
-
-### Como ver as tabelas
-
-No pgAdmin:
-
-1. Servers
-2. Postgres Docker
-3. Databases
-4. o banco do `POSTGRES_DB`
-5. Schemas
-6. public
-7. Tables
-
-Você também pode abrir o **Query Tool** e executar, por exemplo:
-
-```sql
-SELECT * FROM usuarios;
-SELECT * FROM cursos;
-SELECT * FROM matriculas;
+```mermaid
+classDiagram
+    direction LR
+    class ClassificacaoClient {
+        <<interface>>
+        +classificar(colaboradorId, respostas) ResultadoClassificacao
+    }
+    class MlClassificacaoHttpClient {
+        -RestClient http
+        -CircuitBreaker circuitBreaker
+        +classificar(colaboradorId, respostas) ResultadoClassificacao
+        -chamarMl() ResultadoClassificacao
+        -fallback(motivo) ResultadoClassificacao
+    }
+    class ResultadoClassificacao {
+        <<record>>
+        +boolean disponivel
+        +String nivel
+        +Double confianca
+        +String modeloVersao
+        +String motivo
+    }
+    class RespostaAvaliacao {
+        <<record>>
+        +String competencia
+        +int valor
+    }
+    class ClassificacaoRecusadaException
+    class CarregadorModelo {
+        <<ml-service>>
+        +atualizar()
+        +obter() tuple~modelo, versao~
+        +versao_em_uso() str
+    }
+    class RepositorioModelos {
+        <<ml-service>>
+        +salvar(modelo, metadados) str
+        +carregar(versao) tuple
+        +versao_atual() str
+    }
+    ClassificacaoClient <|.. MlClassificacaoHttpClient
+    MlClassificacaoHttpClient ..> RespostaAvaliacao
+    MlClassificacaoHttpClient ..> ResultadoClassificacao
+    MlClassificacaoHttpClient ..> ClassificacaoRecusadaException : ML respondeu 400
+    MlClassificacaoHttpClient ..> CarregadorModelo : POST /classificacoes
+    CarregadorModelo --> RepositorioModelos
 ```
 
-## Fluxo sugerido para teste
+### 5.2 Treinamento assíncrono do modelo (core → RabbitMQ → ml-worker)
 
-1. Criar usuário
-2. Criar curso
-3. Matricular usuário em curso normal
-4. Concluir matrícula com nota 8.0
-5. Consultar usuário e observar os 3 créditos
-6. Criar matrícula bônus e ver o consumo de crédito
-
-## Estrutura adicionada para Docker
-
-- `Dockerfile` -> gera a imagem da aplicação
-- `.dockerignore` -> evita enviar arquivos desnecessários para o build
-- `docker-compose.yml` -> sobe PostgreSQL (pgvector) + RabbitMQ + pgAdmin, e a aplicação com `--profile app`
-- `.env.example` -> modelo das variáveis (copiar pra `.env`)
-
-## Build manual da imagem Docker
-
-```bash
-docker build -t seuusuario/usuario-api-v2:1.0.0 .
+```mermaid
+classDiagram
+    direction LR
+    class SolicitacaoTreinamentoService {
+        +solicitar(datasetRef) SolicitacaoTreinamentoResponseDTO
+        +buscar(id) SolicitacaoTreinamentoResponseDTO
+    }
+    class Outbox {
+        +registrar(id, fila, mensagem)
+    }
+    class OutboxPublisher {
+        +enviarPendentes()
+    }
+    class TreinamentoStatusListener {
+        +receber(mensagem)
+    }
+    class StatusTreinamento {
+        <<enum>>
+        PENDENTE
+        EM_EXECUCAO
+        CONCLUIDO
+        FALHOU
+        +podeIrPara(novo) boolean
+    }
+    class ProcessadorTreinamento {
+        <<ml-worker>>
+        +processar(corpo, tentativa) Acao
+    }
+    class RegistroProcessados {
+        <<ml-worker>>
+        +ja_processado(id) bool
+        +marcar(id, resultado)
+    }
+    class PublicadorRabbit {
+        <<ml-worker>>
+        +publicar_status(mensagem)
+        +reenfileirar(corpo, tentativa)
+    }
+    class RepositorioModelos {
+        <<ml-worker>>
+        +salvar(modelo, metadados) str
+    }
+    SolicitacaoTreinamentoService --> Outbox : mesma transação
+    OutboxPublisher ..> ProcessadorTreinamento : treinamento.solicitado
+    ProcessadorTreinamento --> RegistroProcessados : idempotência
+    ProcessadorTreinamento --> RepositorioModelos : nova versão
+    ProcessadorTreinamento --> PublicadorRabbit
+    PublicadorRabbit ..> TreinamentoStatusListener : treinamento.status
+    TreinamentoStatusListener --> StatusTreinamento : ignora status atrasado
 ```
 
-## Publicação no Docker Hub
+---
 
-```bash
-docker login
-docker push seuusuario/usuario-api-v2:1.0.0
+## 6. Diagramas dinâmicos (fluxos principais)
+
+### 6.1 Treinamento com o ML desligado (RNF02)
+
+```mermaid
+sequenceDiagram
+    actor RH as Gestor / RH
+    participant GW as Gateway
+    participant C as Core (treinamento)
+    participant DB as PostgreSQL
+    participant MQ as RabbitMQ
+    participant W as ml-worker
+    participant API as ml-service
+
+    RH->>GW: POST /api/treinamentos {datasetRef}
+    GW->>C: encaminha
+    C->>DB: grava solicitação PENDENTE + mensagem no outbox (1 transação)
+    C-->>RH: 202 Accepted + Location
+    C->>MQ: OutboxPublisher publica treinamento.solicitado
+    Note over MQ,W: worker desligado: a mensagem espera na fila durável
+    W->>MQ: worker volta e consome
+    W->>MQ: treinamento.status EM_EXECUCAO
+    W->>W: treina e salva v2, troca o LATEST
+    W->>MQ: treinamento.status CONCLUIDO (v2)
+    MQ->>C: listener atualiza a solicitação (idempotente)
+    API->>API: próxima classificação já usa a v2 (sem reiniciar)
 ```
 
-## Versão com Value Objects
+### 6.2 Recomendação de cursos (RAG)
 
-Nesta revisão, `Usuario` e `Curso` continuam encapsulando seus atributos principais com Value Objects:
+```mermaid
+sequenceDiagram
+    actor U as Colaborador / RH
+    participant GW as Gateway
+    participant C as Core (recomendacao)
+    participant V as pgvector
+    participant G as Gemini
+    participant MQ as RabbitMQ
+    participant E as rag-evaluation
 
-- `NomeUsuario`
-- `EmailUsuario`
-- `SenhaCriptografada`
-- `TituloCurso`
-- `DescricaoCurso`
-
-### Impacto no front-end e controllers
-
-Nenhum payload REST foi alterado.
-
-Os endpoints continuam aceitando e retornando JSON com os mesmos campos:
-
-- `nome`
-- `email`
-- `senha`
-- `titulo`
-- `descricao`
-
-Por isso, o `frontend-vue/index.html` e os controllers permanecem compatíveis.
-
-
-## Se a conexão do pgAdmin falhar
-
-Execute nesta ordem:
-
-```bash
-docker compose --profile app down -v
-docker compose --profile app up -d --build
+    U->>GW: POST /api/recomendacoes {nivel, competencias}
+    GW->>C: encaminha (limite 5 req/s)
+    C->>G: embedding da consulta
+    C->>V: busca os trechos mais próximos (cursos e documentos)
+    C->>G: gera a recomendação com os trechos como contexto
+    C->>C: valida e guarda o trace (sem dados pessoais)
+    C-->>U: cursos[{cursoId, titulo, motivo, fontes[]}]
+    U->>C: POST /api/recomendacoes/traces/{id}/avaliacao
+    C->>MQ: avaliacao.solicitada (outbox)
+    MQ->>E: calcula as métricas RAGAS (Gemini como juiz)
+    E->>MQ: avaliacao.status
+    MQ->>C: atualiza a avaliação
 ```
 
-Depois cadastre o servidor de novo no pgAdmin com host `postgres`, porta `5432` e os dados do `.env`.
+### 6.3 Agente com consentimento (RNF03)
+
+```mermaid
+sequenceDiagram
+    actor RH as Gestor / RH
+    participant C as Core (agente)
+    participant MQ as RabbitMQ
+    participant A as Agente de IA
+
+    RH->>C: POST /api/consentimentos (escopos e validade)
+    RH->>C: POST /api/agentes/tarefas
+    C->>C: gera JWT só com os escopos consentidos (2 h)
+    C-->>RH: 202 Accepted
+    C->>MQ: tarefa.agente {tarefaId, token, ...}
+    MQ->>A: entrega a tarefa
+    A->>C: POST /ferramentas/colaboradores/{id}/lembretes (Bearer token)
+    C->>C: confere escopo + consentimento, grava a auditoria
+    alt consentimento válido
+        C-->>A: 2xx
+    else sem consentimento ou revogado
+        C-->>A: 403
+    end
+```
+
+---
+
+## 7. Mensageria (RabbitMQ)
+
+Todas as mensagens passam pela exchange padrão (`""`), com a routing key igual ao nome da fila, e têm um `id` (UUID) para garantir idempotência. As filas são duráveis, e cada uma tem sua `<fila>.dlq`, configurada por `x-dead-letter-exchange=""` e `x-dead-letter-routing-key=<fila>.dlq`. Quem publica e quem consome declaram as filas com os mesmos argumentos.
+
+| Fila | De → Para | Contrato | Uso |
+|---|---|---|---|
+| `treinamento.solicitado` | core → ml-worker | [schema](contracts/mensagens/treinamento.solicitado.schema.json) | Pedido de treino do modelo. Tem novas tentativas em `.retry.1..3` (2, 4 e 8 s) |
+| `treinamento.status` | ml-worker → core | [schema](contracts/mensagens/treinamento.status.schema.json) | `EM_EXECUCAO` → `CONCLUIDO` (com `modeloVersao`) ou `FALHOU` (com `erro`) |
+| `avaliacao.solicitada` | core → rag-evaluation | [schema](contracts/mensagens/avaliacao.solicitada.schema.json) | Pedido de avaliação RAGAS de um *trace* |
+| `avaliacao.status` | rag-evaluation → core | [schema](contracts/mensagens/avaliacao.status.schema.json) | Resultado da avaliação |
+| `tarefa.agente` | core → agente | [schema](contracts/mensagens/tarefa.agente.schema.json) | Tarefa com o token de escopo restrito |
+
+Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts/core-ferramentas.yaml](contracts/core-ferramentas.yaml) (ferramentas dos agentes).
+
+---
+
+## 8. Requisitos e onde são atendidos
+
+| Requisito | Como é atendido |
+|---|---|
+| **RF02** — classificação do nível | `ClassificacaoClient` (core) → `POST /classificacoes` (ml-service, regressão logística do scikit-learn) |
+| **RF03** — recomendação de cursos | Módulo `recomendacao`: RAG com pgvector + Gemini, com fontes citadas, e avaliação offline com RAGAS (`rag-evaluation`) |
+| **RF04** — agentes | Módulo `agente`: tarefas com token por tarefa e ferramentas em `/ferramentas/**` |
+| **RF05** — treinamento do modelo | `POST /api/treinamentos` (202 + outbox) → `ml-worker` → nova versão usada sem reiniciar a API |
+| **RNF01** — 95% das classificações em até 2 s com 300 usuários | ml-service leve (inferência em memória, 2 processos uvicorn) + teste de carga com Locust em [ml-service/loadtest/](ml-service/loadtest/) |
+| **RNF02** — tolerância a falhas | Outbox, filas duráveis, *ack* manual, idempotência por `id`, novas tentativas com backoff, DLQ e circuit breaker com fallback no `ClassificacaoClient`. Um treino pedido com o ML desligado fica na fila e é concluído quando o worker volta |
+| **RNF03** — segurança e privacidade | Agente só age por ferramentas, com escopo do token, consentimento (revogado = 403) e auditoria de toda chamada. Dados pessoais não vão para o Gemini (o trace guarda só nível e competências), e o modelo de ML não usa o `colaboradorId`. A chave da LLM fica fora do git |
+
+---
+
+## 9. Estrutura do repositório
+
+```
+├── src/                   Core (Spring Boot): módulos em src/main/java/com/exemplo/usuario/
+│   └── main/resources/static/   front-end (index.html, recomendacoes.html, avaliacao-rag.html)
+├── ml-service/            Serviço de ML (API + worker), testes e teste de carga
+├── rag-evaluation/        Avaliação do RAG com RAGAS (worker da fila)
+├── gateway/nginx.conf     API Gateway
+├── contracts/             OpenAPI e JSON Schema das filas (fonte da verdade entre os serviços)
+├── infra/postgres/init/   Criação da extensão pgvector
+├── seed/                  Catálogo de exemplo (cursos e documentos) para carregar pela API
+├── docs/                  ADR e evidências da refatoração para monólito modular
+├── docker-compose.yml     Sobe tudo com: docker compose up --build
+└── .env.example           Variáveis opcionais (sem valores reais)
+```
+
+---
+
+## 10. Testes
+
+| Parte | Comando | O que cobre |
+|---|---|---|
+| Core | `mvn test` | Unidade, API com MockMvc + H2 (sem RabbitMQ no perfil H2), WireMock para o ML, verificação dos módulos com Spring Modulith, 403 do agente sem consentimento |
+| ml-service | `cd ml-service && pytest` | API, modelo, hot reload, worker e idempotência. Os testes de RabbitMQ rodam contra o broker do compose e são pulados se ele não estiver no ar |
+| rag-evaluation | `cd rag-evaluation && pytest` | Worker da fila e cálculo das métricas |
+| RNF01 | `cd ml-service/loadtest && locust --config rnf01.conf` | 300 usuários e p95 ≤ 2 s. O processo sai com código 1 se não atender |
+
+---
+
+## 11. Documentação complementar
+
+- [ml-service/README.md](ml-service/README.md): serviço de ML em detalhe (modelo, hot reload, topologia das filas, teste de carga).
+- [contracts/README.md](contracts/README.md): contratos e fluxo dos agentes.
+- [docs/adr/ADR-001-monolito-modular.md](docs/adr/ADR-001-monolito-modular.md): decisão pelo monólito modular.
+- [README-ARQUITETURA.md](README-ARQUITETURA.md) e [README-ESTUDO-CAMADAS.md](README-ESTUDO-CAMADAS.md): histórico da etapa anterior (refatoração do monólito em camadas para monólito modular).
