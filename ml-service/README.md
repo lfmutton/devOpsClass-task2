@@ -81,7 +81,7 @@ Ele consome `treinamento.solicitado`, treina o modelo com o dataset indicado em 
 - **Idempotência:** os `id` já processados ficam em `modelos/processados.sqlite3`. Uma mensagem repetida recebe *ack* e é ignorada, mesmo depois de o worker reiniciar.
 - **Novas tentativas:** se o treino falha, a mensagem vai para `treinamento.solicitado.retry.N` com o header `x-tentativas`. O TTL dessa fila (2 s, 4 s, 8 s) faz a mensagem voltar para a fila principal. Depois de `MAX_TENTATIVAS`, o worker publica `FALHOU` e dá *nack* sem requeue, e a mensagem vai para a DLQ.
 - **Mensagem fora do contrato:** vai direto para a DLQ, sem novas tentativas.
-- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose -f docker-compose.yml -f ml-service/compose.ml.yml --profile ml up -d --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
+- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose --profile ml up -d --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
 - **ML fora do ar (RNF02):** as filas são duráveis e o *ack* é manual. Uma solicitação feita com o worker desligado fica esperando na fila, e o worker se reconecta sozinho quando o RabbitMQ volta.
 
 ### Topologia (o core precisa declarar igual)
@@ -127,11 +127,11 @@ Para ver os gráficos em tempo real, rode `locust -f locustfile.py --host http:/
 
 A mesma imagem ([Dockerfile](Dockerfile)) serve para a API (comando padrão) e para o worker (`python -m app.worker`). A imagem já sai com a **v1 treinada**. Um volume vazio montado em `/data/modelos` recebe essa v1 na primeira vez que sobe.
 
-Os serviços ficam em [compose.ml.yml](compose.ml.yml), um override do `docker-compose.yml` da raiz. Assim não mexemos no arquivo da pessoa 2. Para subir, na raiz do repositório:
+Os serviços ficam no `docker-compose.yml` da raiz, no profile `ml`. Para subir, na raiz do repositório:
 
 ```bash
 cp .env.example .env    # preencher as senhas, se ainda não tiver feito
-docker compose -f docker-compose.yml -f ml-service/compose.ml.yml --profile ml up -d --build
+docker compose --profile ml up -d --build
 curl http://localhost:8000/health
 ```
 
@@ -146,16 +146,12 @@ Os dois serviços também estão no profile `app`. Com `--profile app`, sobem ju
 ### Demonstração do RNF02 (ML desligado)
 
 ```bash
-docker compose -f docker-compose.yml -f ml-service/compose.ml.yml stop ml-worker
+docker compose stop ml-worker
 # publicar um treinamento.solicitado (pelo core ou pelo painel em http://localhost:15672)
 #   -> a mensagem fica parada na fila treinamento.solicitado
-docker compose -f docker-compose.yml -f ml-service/compose.ml.yml start ml-worker
+docker compose start ml-worker
 # -> o worker consome a mensagem, publica EM_EXECUCAO e CONCLUIDO, e a API passa a responder com a versão nova
 ```
-
-### Para a pessoa 2 (compose principal)
-
-Para levar o ML para o `docker-compose.yml` da raiz, basta copiar os blocos `ml-service`, `ml-worker` e o volume `ml_modelos` de [compose.ml.yml](compose.ml.yml). Os nomes já batem com `ML_SERVICE_URL=http://ml-service:8000`, que o core usa.
 
 ## Variáveis de ambiente
 

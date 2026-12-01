@@ -45,18 +45,25 @@ Só a infra (Postgres com pgvector, RabbitMQ e pgAdmin):
 docker compose up -d
 ```
 
-Infra + API:
+Infra + ML (API de classificação e worker de treinamento):
+
+```bash
+docker compose --profile ml up -d --build
+```
+
+Tudo (infra + ML + core):
 
 ```bash
 docker compose --profile app up -d --build
 ```
 
 - API: `http://localhost:8080`
+- ML: `http://localhost:8000/health`
 - Postgres: `localhost:5432`
 - RabbitMQ: `localhost:5672`, painel em `http://localhost:15672`
 - pgAdmin: `http://localhost:5050`
 
-Usuários e senhas ficam no `.env`.
+Usuários e senhas ficam no `.env`. Sem `LLM_API_KEY` o core sobe normal, só o RAG (`/api/recomendacoes`) responde 503.
 
 ## Como executar sem Docker
 

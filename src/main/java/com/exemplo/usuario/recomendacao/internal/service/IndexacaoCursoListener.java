@@ -3,6 +3,7 @@ package com.exemplo.usuario.recomendacao.internal.service;
 import com.exemplo.usuario.curso.CursoCriadoEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -14,6 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 //   Nesse caso, basta chamar POST /api/recomendacoes/indexacao depois.
 @Component
 @Profile("postgres")
+@ConditionalOnProperty(name = "plataforma.rag.habilitado", havingValue = "true", matchIfMissing = true)
 public class IndexacaoCursoListener {
 
     private static final Logger log = LoggerFactory.getLogger(IndexacaoCursoListener.class);
