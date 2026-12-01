@@ -81,7 +81,7 @@ Ele consome `treinamento.solicitado`, treina o modelo com o dataset indicado em 
 - **Idempotência:** os `id` já processados ficam em `modelos/processados.sqlite3`. Uma mensagem repetida recebe *ack* e é ignorada, mesmo depois de o worker reiniciar.
 - **Novas tentativas:** se o treino falha, a mensagem vai para `treinamento.solicitado.retry.N` com o header `x-tentativas`. O TTL dessa fila (2 s, 4 s, 8 s) faz a mensagem voltar para a fila principal. Depois de `MAX_TENTATIVAS`, o worker publica `FALHOU` e dá *nack* sem requeue, e a mensagem vai para a DLQ.
 - **Mensagem fora do contrato:** vai direto para a DLQ, sem novas tentativas.
-- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose --profile ml up -d --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
+- **Concorrência:** `prefetch=1`, um treino por vez em cada worker. Para ter mais vazão, suba mais réplicas: `docker compose up --build --scale ml-worker=3`. Todas as réplicas compartilham o mesmo repositório de modelos e o mesmo registro de idempotência.
 - **ML fora do ar (RNF02):** as filas são duráveis e o *ack* é manual. Uma solicitação feita com o worker desligado fica esperando na fila, e o worker se reconecta sozinho quando o RabbitMQ volta.
 
 ### Topologia (igual no core e no ML)
@@ -106,7 +106,7 @@ pytest                    # tudo; os de RabbitMQ são pulados se ele não estive
 pytest -m "not rabbitmq"  # só os testes de unidade
 ```
 
-Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do compose (`docker compose up -d rabbitmq` na raiz). As credenciais são lidas do `.env` da raiz. As mensagens de exemplo saem dos `examples` de `contracts/mensagens/*.schema.json`, e os status publicados são validados contra o schema. Cada teste usa filas com um prefixo único e apaga essas filas no final.
+Os testes de integração (`tests/test_worker_rabbitmq.py`) usam o RabbitMQ do compose (`docker compose up -d rabbitmq` na raiz). As credenciais vêm das variáveis de ambiente, depois do `.env` da raiz (opcional) e, por fim, dos mesmos padrões do compose (`plataforma`/`plataforma`). As mensagens de exemplo saem dos `examples` de `contracts/mensagens/*.schema.json`, e os status publicados são validados contra o schema. Cada teste usa filas com um prefixo único e apaga essas filas no final.
 
 ## Teste de carga (RNF01)
 
@@ -131,13 +131,15 @@ Para ver os gráficos em tempo real, rode `locust -f locustfile.py --host http:/
 
 A mesma imagem ([Dockerfile](Dockerfile)) serve para a API (comando padrão) e para o worker (`python -m app.worker`). A imagem já sai com a **v1 treinada**. Um volume vazio montado em `/data/modelos` recebe essa v1 na primeira vez que sobe.
 
-Os serviços ficam no `docker-compose.yml` da raiz, no profile `ml`. Para subir, na raiz do repositório:
+Os serviços ficam no `docker-compose.yml` da raiz e sobem junto com o resto da aplicação. Não precisa de `.env`. Na raiz do repositório:
 
 ```bash
-cp .env.example .env    # preencher as senhas, se ainda não tiver feito
-docker compose --profile ml up -d --build
-curl http://localhost:8000/health
+docker compose up --build
+curl http://localhost:8000/health          # direto no ml-service
+curl http://localhost:8080/ml/health       # pelo API Gateway
 ```
+
+Pelo gateway (porta 8080), o ML fica em `/ml/**`: por exemplo, `POST http://localhost:8080/ml/classificacoes`. A porta 8000 continua publicada para o teste de carga medir o ml-service direto.
 
 | Serviço | O que é |
 |---|---|
@@ -145,11 +147,9 @@ curl http://localhost:8000/health
 | `ml-worker` | Consumidor de `treinamento.solicitado`. Usa a imagem construída pelo `ml-service`, depende do RabbitMQ estar saudável e aceita `--scale` |
 | volume `ml_modelos` | Repositório de modelos compartilhado: o worker grava, a API lê |
 
-Os dois serviços também estão no profile `app`. Com `--profile app`, sobem junto com o core.
-
 ### Demonstração do RNF02 (ML desligado)
 
-Com tudo no ar (`docker compose --profile app up -d --build`). O `/api/**` do core pede login. Use o usuário configurado no core no lugar de `<usuario>:<senha>`.
+Com tudo no ar (`docker compose up --build`, em outro terminal). O `/api/**` do core pede login. Use o usuário configurado no core no lugar de `<usuario>:<senha>`; em desenvolvimento, é `admin:123456`.
 
 ```bash
 docker compose stop ml-worker

@@ -1,7 +1,8 @@
 """Testes de integracao com o RabbitMQ do docker compose.
 
 Pulados automaticamente se o RabbitMQ nao estiver acessivel. As credenciais vem
-das variaveis de ambiente ou, se nao estiverem definidas, do .env da raiz.
+das variaveis de ambiente, depois do .env da raiz (opcional) e, por fim, dos
+mesmos padroes do docker-compose.yml (plataforma/plataforma).
 Cada teste usa filas com prefixo unico e as apaga no final.
 """
 
@@ -24,15 +25,21 @@ from tests import contratos
 pytestmark = pytest.mark.rabbitmq
 
 
+# mesmos padroes do docker-compose.yml, que sobe sem .env
+PADROES_COMPOSE = {"RABBITMQ_USER": "plataforma", "RABBITMQ_PASSWORD": "plataforma"}
+
+
 def _carregar_env_da_raiz() -> None:
     env = BASE_DIR.parent / ".env"
-    if not env.exists():
-        return
-    for linha in env.read_text(encoding="utf-8").splitlines():
-        chave, sep, valor = linha.partition("=")
-        chave = chave.strip()
-        if sep and chave.startswith("RABBITMQ_") and chave not in os.environ:
-            os.environ[chave] = valor.strip()
+    if env.exists():
+        for linha in env.read_text(encoding="utf-8").splitlines():
+            chave, sep, valor = linha.partition("=")
+            chave, valor = chave.strip(), valor.strip()
+            # valor vazio no .env: o compose usa o padrao, entao aqui tambem
+            if sep and valor and chave.startswith("RABBITMQ_") and chave not in os.environ:
+                os.environ[chave] = valor
+    for chave, valor in PADROES_COMPOSE.items():
+        os.environ.setdefault(chave, valor)
 
 
 @pytest.fixture

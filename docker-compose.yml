@@ -164,7 +164,7 @@ services:
       - plataforma
 
   # Avaliacao offline do RAG (RAGAS, Gemini como juiz): worker da fila avaliacao.solicitada,
-  # no padrao do ml-worker. So no profile rag. Sem ele, os pedidos esperam na fila (PENDENTE).
+  # no padrao do ml-worker. Sobe junto com o resto; parado, os pedidos esperam na fila (PENDENTE).
   rag-evaluation:
     build: ./rag-evaluation
     image: plataforma-rag-evaluation
