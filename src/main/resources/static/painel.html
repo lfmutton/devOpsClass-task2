@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel - SmartSea</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <h1>SmartSea</h1>
+        <p class="subtitulo">Formação inteligente de colaboradores</p>
+
+        <nav>
+            <button class="nav-item ativo" data-secao="usuarios" onclick="selecionarSecao('usuarios')">Usuários</button>
+            <button class="nav-item" data-secao="cursos" onclick="selecionarSecao('cursos')">Cursos</button>
+            <button class="nav-item" data-secao="matriculas" onclick="selecionarSecao('matriculas')">Matrículas</button>
+            <button class="nav-item" data-secao="mensalidade" onclick="selecionarSecao('mensalidade')">Mensalidade</button>
+            <button class="nav-item" data-secao="colaboradores" onclick="selecionarSecao('colaboradores')">Colaboradores</button>
+            <!-- paginas proprias do RAG: recomendar cursos e avaliar com RAGAS -->
+            <button class="nav-item" onclick="location.href='/recomendacoes.html'">Recomendações</button>
+            <button class="nav-item" onclick="location.href='/avaliacao-rag.html'">Avaliação do RAG</button>
+        </nav>
+
+        <div class="sidebar-rodape">
+            <a href="/swagger-ui/index.html" target="_blank">Abrir Swagger</a>
+            <a href="/home" target="_blank">Abrir /home</a>
+        </div>
+    </aside>
+
+    <main class="conteudo">
+        <div id="mensagem"></div>
+
+        <section class="painel-acao" data-secao-painel="usuarios">
+            <h2>Usuários</h2>
+            <p class="dica">O perfil de aluno (plano, créditos e matrículas) é criado sozinho quando o colaborador cria a conta na home.</p>
+        </section>
+
+        <section class="painel-acao" data-secao-painel="cursos" hidden>
+            <h2>Criar curso</h2>
+            <label for="tituloCurso">Título</label>
+            <input id="tituloCurso" placeholder="Título do curso">
+            <label for="descricaoCurso">Descrição</label>
+            <textarea id="descricaoCurso" placeholder="Descrição"></textarea>
+            <div class="botoes">
+                <button onclick="criarCurso()">Salvar curso</button>
+            </div>
+        </section>
+
+        <section class="painel-acao" data-secao-painel="matriculas" hidden>
+            <h2>Matrículas</h2>
+            <div class="subforms">
+                <div>
+                    <h3>Matricular-me em um curso</h3>
+                    <label for="matCursoId">ID do curso</label>
+                    <input id="matCursoId" placeholder="ID do curso (veja na aba Cursos)">
+                    <label for="matBonus">Tipo de curso</label>
+                    <select id="matBonus">
+                        <option value="false">Curso normal</option>
+                        <option value="true">Curso bônus</option>
+                    </select>
+                    <div class="botoes">
+                        <button onclick="matricular()">Matricular-me</button>
+                    </div>
+                </div>
+                <div>
+                    <h3>Concluir matrícula</h3>
+                    <label for="matriculaId">ID da matrícula</label>
+                    <input id="matriculaId" placeholder="ID da matrícula">
+                    <label for="notaFinal">Nota final</label>
+                    <input id="notaFinal" placeholder="Nota final">
+                    <div class="botoes">
+                        <button onclick="concluirMatricula()">Concluir</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="painel-acao" data-secao-painel="mensalidade" hidden>
+            <h2>Mensalidade do usuário</h2>
+            <label for="mensalidadeUsuarioId">ID do usuário</label>
+            <input id="mensalidadeUsuarioId" placeholder="ID do usuário">
+            <label for="mensalidadeStatus">Status</label>
+            <select id="mensalidadeStatus">
+                <option value="PAGA">PAGA</option>
+                <option value="PENDENTE">PENDENTE</option>
+            </select>
+            <div class="botoes">
+                <button onclick="atualizarMensalidade()">Atualizar mensalidade</button>
+            </div>
+        </section>
+
+        <section class="painel-acao" data-secao-painel="colaboradores" hidden>
+            <h2>Colaboradores</h2>
+            <p class="dica">Novos colaboradores criam a conta na home, na aba Cadastrar.</p>
+            <label for="colaboradorId">Consultar por ID</label>
+            <input id="colaboradorId" placeholder="ID do colaborador">
+            <div class="botoes">
+                <button onclick="buscarColaborador()">Consultar</button>
+                <button class="secundario" onclick="listarColaboradores()">Listar todos</button>
+            </div>
+        </section>
+
+        <section class="painel-tabela">
+            <div class="tabela-topo">
+                <h2 id="tabela-titulo">Usuários</h2>
+                <button class="secundario" onclick="atualizarSecaoAtual()">Atualizar lista</button>
+            </div>
+            <div class="tabela-scroll">
+                <table>
+                    <thead><tr id="tabela-thead-row"></tr></thead>
+                    <tbody id="tabela-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="/js/sessao.js"></script>
+<script src="/js/app.js"></script>
+</body>
+</html>

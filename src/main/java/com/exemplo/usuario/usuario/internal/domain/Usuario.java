@@ -13,8 +13,10 @@ import jakarta.persistence.*;
 @Table(name = "usuarios")
 public class Usuario {
 
+    // Mesmo id do colaborador (cadastro unico): a pessoa e uma so, vista por dois modulos.
+    // O colaborador cuida da identidade e do login; o usuario, do lado de aluno
+    // (plano, creditos, mensalidade, matriculas). Por isso o id nao e gerado aqui.
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Embedded
@@ -28,7 +30,8 @@ public class Usuario {
 
     // Construtor rico do dominio.
     // Repare que a senha recebida aqui ja deve estar criptografada pela camada de service.
-    public Usuario(String nome, String email, String senhaCriptografada) {
+    public Usuario(Long id, String nome, String email, String senhaCriptografada) {
+        this.id = id;
         this.perfil = new PerfilUsuario(nome, email, senhaCriptografada);
     }
 

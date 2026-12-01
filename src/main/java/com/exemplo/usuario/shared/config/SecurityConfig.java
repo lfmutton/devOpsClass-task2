@@ -2,6 +2,7 @@ package com.exemplo.usuario.shared.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -39,6 +40,9 @@ public class SecurityConfig {
                     "/h2-console/**"
                 ).permitAll()
 
+                // Home do site (RF01): criar conta e entrar nao exigem login.
+                .requestMatchers(HttpMethod.POST, "/api/colaboradores", "/api/auth/login").permitAll()
+
                 // authenticated() = exige autenticacao.
                 // Aqui estamos protegendo as rotas REST principais.
                 .requestMatchers("/api/**").authenticated()
@@ -51,7 +55,12 @@ public class SecurityConfig {
 
             // httpBasic() ativa autenticacao HTTP Basic.
             // E um modo simples e bem didatico para testes com Postman, Insomnia e Swagger.
-            .httpBasic(Customizer.withDefaults());
+            .httpBasic(Customizer.withDefaults())
+
+            // JWT do colaborador (Authorization: Bearer <token>), emitido em POST /api/auth/login.
+            // O Basic (admin) continua valendo para o Swagger e os testes.
+            // O decoder e o bean de TokenUsuario.
+            .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
 
         // build() monta o objeto final da configuracao de seguranca.
         return http.build();

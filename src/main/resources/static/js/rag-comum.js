@@ -32,9 +32,10 @@ function entrar() {
 }
 
 async function api(caminho, opcoes = {}) {
-    const headers = { "Content-Type": "application/json" };
+    // JWT da sessao (sessao.js); o login Basic desta pagina fica so como alternativa (admin)
+    const headers = { "Content-Type": "application/json", ...cabecalhosAuth() };
     const auth = lerAuth();
-    if (auth) headers.Authorization = auth;
+    if (!headers.Authorization && auth) headers.Authorization = auth;
     const resposta = await fetch(API + caminho, { ...opcoes, headers });
     if (resposta.status === 401) {
         document.getElementById("login").hidden = false;

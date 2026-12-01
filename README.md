@@ -1,6 +1,6 @@
-# Plataforma de Formação Inteligente
+# SmartSea
 
-Plataforma de educação corporativa:
+O **SmartSea** é uma plataforma de educação corporativa que:
 - cadastra colaboradores e cursos;
 - classifica o nível de cada colaborador com **Machine Learning**;
 - recomenda cursos com **IA generativa (RAG)**;
@@ -16,6 +16,7 @@ Plataforma de educação corporativa:
 - **Entrada:** um API Gateway (Nginx) é a porta única da aplicação.
 
 **Sumário:**
+- [Equipe e contribuições](#equipe-e-contribuições)
 1. [Como executar](#1-como-executar)
 2. [C4 — Nível 1: Contexto](#2-c4--nível-1-contexto)
 3. [C4 — Nível 2: Contêineres](#3-c4--nível-2-contêineres)
@@ -27,6 +28,83 @@ Plataforma de educação corporativa:
 9. [Estrutura do repositório](#9-estrutura-do-repositório)
 10. [Testes](#10-testes)
 11. [Documentação complementar](#11-documentação-complementar)
+
+---
+
+## Equipe e contribuições
+
+Cada integrante foi dono de uma parte da arquitetura. Abaixo está quem fez o quê, por requisito, e onde está o código. O histórico completo está nos [commits](https://github.com/lfmutton/devOpsClass-task2/commits/main) e nos pull requests.
+
+| Integrante | GitHub | Responsabilidade | Requisitos |
+|---|---|---|---|
+| Luís Mutton — RA _(preencher)_ | [lfmutton](https://github.com/lfmutton) | RAG, avaliação do RAG, gateway, login e home | RF01 (login e home), RF03, RNF02, RNF03, RNF04 |
+| Lucas — RA _(preencher)_ | [lvt10](https://github.com/lvt10) | Infraestrutura, contratos, mensageria, treinamento e agentes | RF02 (integração), RF04, RF05, RNF01, RNF02, RNF03 |
+| William (Will) — RA _(preencher)_ | [WilliamRDias](https://github.com/WilliamRDias) | Machine Learning e cadastro de colaboradores | RF01, RF02, RF05, RNF01 |
+| Aliffer — RA _(preencher)_ | [alifferleonn](https://github.com/alifferleonn) | Documentos institucionais e front-end | RF03 (base de documentos), front-end |
+
+### Luís Mutton — RAG, avaliação, gateway e login
+
+**Na documentação da arquitetura**
+- C4 simplificado com tipos e tecnologias, e o nível 4 (código) do fluxo do RAG.
+- Justificativa do API Gateway e do `docker compose up --build` como comando único.
+- Na etapa anterior: README arquitetural do monólito modular e o [ADR-001](docs/adr/ADR-001-monolito-modular.md).
+
+**Código desenvolvido**
+
+| Requisito | O que foi feito | Onde |
+|---|---|---|
+| **RF03** — recomendação de cursos | RAG com Spring AI: busca no pgvector (cursos e documentos de apoio), prompt, geração com Gemini e validador que descarta cursos que não vieram da busca. `POST /api/recomendacoes`, com 503 quando o LLM cai | `src/main/java/.../recomendacao/` (`RecomendacaoService`, `BuscaRag`, `PromptRecomendacao`, `ValidadorRecomendacao`) |
+| **RF03** — indexação | Cada curso novo (`CursoCriadoEvent`) e cada documento publicado (`DocumentoPublicadoEvent`) é indexado no pgvector | `recomendacao/internal/service/Indexacao*` |
+| **RF03** — qualidade do RAG | Trace de cada recomendação, avaliação RAGAS (faithfulness, relevância) com o Gemini como juiz, catálogo de 20 cursos e conjunto fixo de 15 pedidos | `rag-evaluation/`, `seed/`, `recomendacao/internal/domain/RagTrace` |
+| **RNF02** — tolerância a falhas | Avaliação pedida pela fila `avaliacao.solicitada` (outbox), worker Python com retry (30/60/120 s), DLQ e idempotência; o core consome `avaliacao.status` | `rag-evaluation/worker/`, `recomendacao/internal/mensageria/` |
+| **RNF03** — privacidade | O trace e o prompt não levam nome nem id do colaborador | `TraceRecomendacao`, `PromptRecomendacao` |
+| **RF01** — login e home | Home com as abas Entrar e Cadastrar, login com **JWT**, cadastro único (o colaborador e o seu perfil de aluno têm o mesmo id) e matrícula de quem está logado | `shared/TokenUsuario`, `colaborador/internal/autenticacao/`, `usuario/internal/service/PerfilDoColaboradorListener`, `matricula/.../MinhasMatriculasService`, `static/index.html`, `static/js/sessao.js` |
+| **RNF04** / entrada única | API Gateway Nginx (porta 8080, limite de requisições no RAG) e compose que sobe tudo sem `.env` | `gateway/nginx.conf`, `docker-compose.yml` |
+| Front-end do RAG | Páginas de recomendação e de avaliação do RAG | `static/recomendacoes.html`, `static/avaliacao-rag.html` |
+
+### Lucas — infraestrutura, mensageria, treinamento e agentes
+
+**Na documentação da arquitetura**
+- Contratos entre os serviços: OpenAPI do ML e das ferramentas dos agentes, e JSON Schema de todas as filas.
+- Fluxo dos agentes e topologia das filas ([contracts/README.md](contracts/README.md)).
+
+**Código desenvolvido**
+
+| Requisito | O que foi feito | Onde |
+|---|---|---|
+| Infraestrutura | Compose com PostgreSQL + pgvector, RabbitMQ e pgAdmin; `.env.example` | `docker-compose.yml`, `infra/` |
+| Contratos | OpenAPI e JSON Schema das filas | `contracts/` |
+| **RF05** — treinamento | `POST /api/treinamentos` responde 202 e publica pelo outbox; o core consome `treinamento.status` | `src/main/java/.../treinamento/` |
+| **RNF02** — tolerância a falhas | Outbox transacional reaproveitável por todos os módulos | `shared/outbox/` |
+| **RF02** / **RNF01** — integração com o ML | `ClassificacaoClient` com timeout de 1,5 s, circuit breaker e fallback (Resilience4j), testado com WireMock | `src/main/java/.../classificacao/` |
+| **RF04** / **RNF03** — agentes | Consentimento do colaborador, token JWT por tarefa com escopo, ferramenta de lembretes em `/ferramentas/**`, auditoria de toda chamada e 403 sem consentimento | `src/main/java/.../agente/` |
+
+### William (Will) — Machine Learning e colaboradores
+
+**Na documentação da arquitetura**
+- README com o C4 completo (contexto, contêineres, componentes e código), diagramas dinâmicos e mensageria.
+- Documentação do serviço de ML ([ml-service/README.md](ml-service/README.md)).
+
+**Código desenvolvido**
+
+| Requisito | O que foi feito | Onde |
+|---|---|---|
+| **RF02** — classificação | `ml-service` em FastAPI: `POST /classificacoes`, modelo versionado e recarga automática da versão nova | `ml-service/app/` |
+| **RF05** — treinamento | `ml-worker`: consome `treinamento.solicitado`, com idempotência, retries com backoff e DLQ | `ml-service/app/` (worker) |
+| **RNF01** — desempenho | Teste de carga com Locust: 300 usuários e p95 ≤ 2 s | `ml-service/loadtest/` |
+| **RF01** — cadastro e consulta | Módulo `colaborador` (cadastro, listagem e consulta por id, e-mail único) e consulta de curso por id | `src/main/java/.../colaborador/`, `curso/internal/controller/CursoRestController` |
+
+### Aliffer — documentos e front-end
+
+**Na documentação da arquitetura**
+- Módulo `documento` descrito no nível 3 (componentes) e como fonte do RAG.
+
+**Código desenvolvido**
+
+| Requisito | O que foi feito | Onde |
+|---|---|---|
+| **RF03** — base de documentos | Módulo `documento`: cadastro e consulta dos documentos institucionais (ementas, materiais) que o RAG usa, com o evento `DocumentoPublicadoEvent` | `src/main/java/.../documento/` |
+| Front-end | Tema visual do front-end | `src/main/resources/static/css/style.css` |
 
 ---
 
@@ -46,7 +124,8 @@ Esse comando sobe a aplicação inteira: infraestrutura, core, gateway, ML e ava
 | Acesso | Endereço |
 |---|---|
 | **Aplicação (gateway, entrada única)** | http://localhost:8080 |
-| Front-end | http://localhost:8080/index.html |
+| Home (entrar / criar conta) | http://localhost:8080/ |
+| Painel (depois de entrar) | http://localhost:8080/painel.html |
 | Swagger do core | http://localhost:8080/swagger-ui.html |
 | ML pelo gateway | http://localhost:8080/ml/health |
 | ML direto (usado pelo teste de carga) | http://localhost:8000/health e http://localhost:8000/docs |
@@ -54,7 +133,7 @@ Esse comando sobe a aplicação inteira: infraestrutura, core, gateway, ML e ava
 | pgAdmin | http://localhost:5050 (`admin@example.com` / `admin`) |
 | PostgreSQL | `localhost:5432`, banco `plataforma_db` (`plataforma` / `plataforma`) |
 
-**Login do core** (HTTP Basic, em `/api/**`): usuário `admin`, senha `123456`.
+**Login:** na home, o colaborador cria a conta e entra com e-mail e senha. A API devolve um **JWT** (`POST /api/auth/login`), enviado como `Authorization: Bearer` em `/api/**`. O HTTP Basic (`admin` / `123456`) continua valendo para o Swagger.
 
 Para parar, use `docker compose down`. Para apagar também os dados (volumes), use `docker compose down -v`.
 
@@ -71,7 +150,7 @@ flowchart TB
     colab(["<b>Colaborador</b><br/>[Pessoa]<br/>Faz a avaliação de competências<br/>e recebe recomendações de cursos"])
     rh(["<b>Gestor / RH</b><br/>[Pessoa]<br/>Cadastra cursos e documentos,<br/>pede treinamento do modelo<br/>e cria tarefas para os agentes"])
 
-    plataforma["<b>Plataforma de Formação Inteligente</b><br/>[Sistema]<br/>Cadastro, avaliação, classificação de nível (ML),<br/>recomendação de cursos (RAG) e agentes"]
+    plataforma["<b>SmartSea</b><br/>[Sistema]<br/>Cadastro, avaliação, classificação de nível (ML),<br/>recomendação de cursos (RAG) e agentes"]
 
     gemini["<b>Google Gemini</b><br/>[Sistema externo]<br/>LLM e embeddings"]
     agente["<b>Agente de IA</b><br/>[Sistema externo]<br/>Executa tarefas de orientação<br/>e acompanhamento"]
@@ -110,7 +189,7 @@ flowchart TB
     gemini["<b>Google Gemini</b><br/>[Sistema externo]"]
     agente["<b>Agente de IA</b><br/>[Sistema externo]"]
 
-    subgraph plataforma["Plataforma de Formação Inteligente — docker compose"]
+    subgraph plataforma["SmartSea — docker compose"]
         gateway["<b>API Gateway</b><br/>[Nginx 1.27]<br/>porta 8080 — entrada única<br/>roteia por caminho, limita o RAG"]
         core["<b>Core</b><br/>[Java 21, Spring Boot 3.5, Spring Modulith]<br/>regras de negócio, front-end estático,<br/>RAG, agentes, outbox"]
         mlapi["<b>ml-service</b><br/>[Python 3.12, FastAPI, scikit-learn]<br/>POST /classificacoes<br/>hot reload do modelo"]
@@ -190,6 +269,7 @@ flowchart TB
     subgraph core["Core — monólito modular"]
         shared["<b>shared</b><br/>Segurança (HTTP Basic), Swagger,<br/>erros globais, <b>Outbox</b>"]
         usuario["<b>usuario</b><br/>Cadastro de usuários"]
+        colaborador["<b>colaborador</b><br/>Cadastro e consulta<br/>de colaboradores (RF01)"]
         curso["<b>curso</b><br/>Catálogo de cursos"]
         matricula["<b>matricula</b><br/>Matrícula e conclusão"]
         assinatura["<b>assinatura</b><br/>Plano e créditos"]
@@ -225,15 +305,16 @@ flowchart TB
 
     classDef modulo fill:#85bbf0,stroke:#5d82a8,color:#000
     classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
-    class shared,usuario,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
+    class shared,usuario,colaborador,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
     class gateway,mlapi,rabbit,db,gemini externo
 ```
 
 | Módulo | Responsabilidade | Endpoints principais |
 |---|---|---|
 | `shared` | Segurança, OpenAPI, tratamento global de erros e **Outbox** (`Outbox.registrar` dentro da transação; o `OutboxPublisher` publica depois do commit, com *publisher confirm*). Não depende de ninguém | `/home` |
-| `usuario` | Cadastro de usuários. Publica `UsuarioCriadoEvent` | `GET/POST /api/usuarios` |
-| `curso` | Catálogo de cursos. Publica `CursoCriadoEvent` | `GET/POST /api/cursos` |
+| `usuario` | Perfil de aluno (plano, créditos, acesso). Nasce com o **mesmo id do colaborador** quando ele cria a conta (`ColaboradorCriadoEvent`). Publica `UsuarioCriadoEvent` | `GET /api/usuarios`, `GET /api/usuarios/{id}` |
+| `colaborador` | Cadastro e consulta de colaboradores (RF01). Nome e e-mail são value objects, e o e-mail é único (repetido = 409). `ColaboradorService` é a API pública para os outros módulos | `GET/POST /api/colaboradores`, `GET /api/colaboradores/{id}` |
+| `curso` | Catálogo de cursos (RF01). Publica `CursoCriadoEvent` | `GET/POST /api/cursos`, `GET /api/cursos/{id}` |
 | `matricula` | Matrícula, conclusão e nota | `/api/matriculas/**` |
 | `assinatura` / `mensalidade` | Plano, créditos e situação da mensalidade | `PUT /api/usuarios/{id}/mensalidade` |
 | `documento` | Documentos institucionais que o RAG consulta. Publica `DocumentoPublicadoEvent` | `GET/POST/PUT /api/documentos` |
@@ -242,7 +323,7 @@ flowchart TB
 | `treinamento` | Grava a solicitação, responde **202** e publica `treinamento.solicitado` pelo outbox. Consome `treinamento.status` de forma idempotente, ignorando status atrasado | `POST /api/treinamentos`, `GET /api/treinamentos/{id}` |
 | `agente` | Consentimento do colaborador. Cria a tarefa e gera um JWT por tarefa, só com os escopos consentidos (válido por 2 h). Ferramentas para o agente, onde toda chamada confere escopo e consentimento e vai para a auditoria | `/api/consentimentos`, `POST /api/agentes/tarefas`, `GET /api/agentes/auditoria`, `POST /ferramentas/colaboradores/{id}/lembretes` |
 
-> Os módulos `colaborador` e `avaliacao` (cadastro do colaborador e avaliação de competências, pessoa 1) ainda não estão na `main`. Quando entrarem, a `avaliacao` vai usar o `ClassificacaoClient` acima.
+> O módulo `avaliacao` (avaliação de competências, pessoa 1) ainda não está na `main`. Quando entrar, ele vai usar o `ColaboradorService` e o `ClassificacaoClient` acima.
 
 ### 4.2 ml-service
 
@@ -508,6 +589,7 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 | Requisito | Como é atendido |
 |---|---|
+| **RF01** — cadastro e consulta de colaboradores e cursos | Módulos `colaborador` (`/api/colaboradores`) e `curso` (`/api/cursos`): cadastro (201), listagem e consulta por id (404 se não existe) |
 | **RF02** — classificação do nível | `ClassificacaoClient` (core) → `POST /classificacoes` (ml-service, regressão logística do scikit-learn) |
 | **RF03** — recomendação de cursos | Módulo `recomendacao`: RAG com pgvector + Gemini, com fontes citadas, e avaliação offline com RAGAS (`rag-evaluation`) |
 | **RF04** — agentes | Módulo `agente`: tarefas com token por tarefa e ferramentas em `/ferramentas/**` |
@@ -522,7 +604,7 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 ```
 ├── src/                   Core (Spring Boot): módulos em src/main/java/com/exemplo/usuario/
-│   └── main/resources/static/   front-end (index.html, recomendacoes.html, avaliacao-rag.html)
+│   └── main/resources/static/   front-end (index.html = home com login, painel.html, recomendacoes.html, avaliacao-rag.html)
 ├── ml-service/            Serviço de ML (API + worker), testes e teste de carga
 ├── rag-evaluation/        Avaliação do RAG com RAGAS (worker da fila)
 ├── gateway/nginx.conf     API Gateway

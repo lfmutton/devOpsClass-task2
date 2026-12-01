@@ -44,7 +44,7 @@ class ConsultaUsuarioServiceTest {
     }
 
     private Usuario usuarioComId(Long id, String nome, String email) {
-        var usuario = new Usuario(nome, email, "hash");
+        var usuario = new Usuario(1L, nome, email, "hash");
         ReflectionTestUtils.setField(usuario, "id", id);
         return usuario;
     }
