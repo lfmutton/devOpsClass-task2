@@ -87,6 +87,19 @@ class RecomendacaoServiceTest {
     }
 
     @Test
+    void buscaTrazSoCursosENaoTrechosDeDocumentos() {
+        // documento geral nao tem cursoId: se viesse na busca, nao poderia virar recomendacao
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+
+        service.recomendar(pedido);
+
+        ArgumentCaptor<SearchRequest> busca = ArgumentCaptor.forClass(SearchRequest.class);
+        verify(vectorStore).similaritySearch(busca.capture());
+        assertThat(busca.getValue().getFilterExpression()).isNotNull();
+        assertThat(busca.getValue().getFilterExpression().toString()).contains("origem", "CURSO");
+    }
+
+    @Test
     void semCursosRecuperadosNaoChamaOGemini() {
         when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
 

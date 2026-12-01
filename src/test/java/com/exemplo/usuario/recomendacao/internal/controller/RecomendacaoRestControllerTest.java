@@ -8,6 +8,7 @@ import com.exemplo.usuario.recomendacao.internal.dto.FonteDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoResponseDTO;
 import com.exemplo.usuario.recomendacao.internal.service.IndexacaoCursosService;
+import com.exemplo.usuario.recomendacao.internal.service.IndexacaoDocumentosService;
 import com.exemplo.usuario.recomendacao.internal.service.RagIndisponivelException;
 import com.exemplo.usuario.recomendacao.internal.service.RecomendacaoService;
 import java.util.List;
@@ -22,7 +23,10 @@ import org.springframework.http.HttpStatus;
 class RecomendacaoRestControllerTest {
 
     @Mock
-    private IndexacaoCursosService indexacao;
+    private IndexacaoCursosService cursos;
+
+    @Mock
+    private IndexacaoDocumentosService documentos;
 
     @Mock
     private RecomendacaoService recomendacao;
@@ -31,14 +35,17 @@ class RecomendacaoRestControllerTest {
 
     @BeforeEach
     void setUp() {
-        controller = new RecomendacaoRestController(indexacao, recomendacao);
+        controller = new RecomendacaoRestController(cursos, documentos, recomendacao);
     }
 
     @Test
-    void deveDevolverQuantosCursosForamIndexados() {
-        when(indexacao.indexarTodos()).thenReturn(3);
+    void deveDevolverQuantosCursosEDocumentosForamIndexados() {
+        when(cursos.indexarTodos()).thenReturn(3);
+        when(documentos.indexarTodos()).thenReturn(2);
 
-        assertThat(controller.indexarCursos()).containsEntry("cursosIndexados", 3);
+        assertThat(controller.indexar())
+                .containsEntry("cursosIndexados", 3)
+                .containsEntry("documentosIndexados", 2);
     }
 
     @Test

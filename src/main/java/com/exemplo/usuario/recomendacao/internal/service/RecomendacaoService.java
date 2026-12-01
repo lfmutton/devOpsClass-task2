@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 public class RecomendacaoService {
 
     static final int TOP_K = 5;
+    static final String FILTRO_CURSOS = "origem == 'CURSO'";
 
     private final VectorStore vectorStore;
     private final ChatClient chatClient;
@@ -48,11 +49,14 @@ public class RecomendacaoService {
     }
 
     // R do RAG: busca por similaridade (gera o embedding da consulta com o Gemini).
+    // So cursos: os trechos de documentos tambem estao no pgvector, mas nao sao cursos
+    // (um documento geral nem tem cursoId) e nao podem virar recomendacao.
     private List<Document> buscar(RecomendacaoRequestDTO pedido) {
         try {
             return vectorStore.similaritySearch(SearchRequest.builder()
                     .query(PromptRecomendacao.consulta(pedido))
                     .topK(TOP_K)
+                    .filterExpression(FILTRO_CURSOS)
                     .build());
         } catch (RuntimeException e) {
             throw new RagIndisponivelException("Busca semantica indisponivel", e);
