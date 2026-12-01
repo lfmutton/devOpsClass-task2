@@ -3,7 +3,6 @@ package com.exemplo.usuario.recomendacao.internal.client;
 import com.exemplo.usuario.recomendacao.internal.service.RagIndisponivelException;
 import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
 import java.util.List;
-import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.ParameterizedTypeReference;
@@ -18,6 +17,10 @@ import org.springframework.web.client.RestClientException;
 @Profile("postgres")
 public class AvaliacaoRagClient {
 
+    private static final ParameterizedTypeReference<JobAvaliacao> JOB = new ParameterizedTypeReference<>() { };
+    private static final ParameterizedTypeReference<List<JobAvaliacao>> JOBS =
+            new ParameterizedTypeReference<>() { };
+
     private final RestClient http;
 
     // O RestClient.Builder vem do Spring Boot (timeouts em spring.http.client.*).
@@ -27,25 +30,24 @@ public class AvaliacaoRagClient {
 
     // Pede a avaliacao. O servico responde 202 na hora e calcula as notas em segundo plano.
     public JobAvaliacao avaliar(PedidoAvaliacao pedido) {
-        return chamar(() -> http.post().uri("/experiments/run").body(pedido)
-                .retrieve().body(JobAvaliacao.class));
+        return chamar(http.post().uri("/experiments/run").body(pedido).retrieve(), JOB);
     }
 
     public JobAvaliacao buscar(String jobId) {
-        return chamar(() -> http.get().uri("/experiments/{id}", jobId)
-                .retrieve().body(JobAvaliacao.class));
+        return chamar(http.get().uri("/experiments/{id}", jobId).retrieve(), JOB);
     }
 
     public List<JobAvaliacao> listar() {
-        return chamar(() -> http.get().uri("/experiments")
-                .retrieve().body(new ParameterizedTypeReference<List<JobAvaliacao>>() { }));
+        return chamar(http.get().uri("/experiments").retrieve(), JOBS);
     }
 
+    // A chamada HTTP so acontece no body(), por isso os erros sao tratados aqui.
     // 404 e 400 sao erro de quem pediu (job inexistente ou id invalido);
     // o resto (servico fora do ar, 5xx, timeout) vira 503.
-    private <T> T chamar(Supplier<T> chamada) {
+    // Sem lambdas de proposito: o JaCoCo conta cada uma na complexidade da classe (max. 7).
+    private static <T> T chamar(RestClient.ResponseSpec resposta, ParameterizedTypeReference<T> tipo) {
         try {
-            return chamada.get();
+            return resposta.body(tipo);
         } catch (HttpClientErrorException.NotFound | HttpClientErrorException.BadRequest e) {
             throw new RecursoNaoEncontradoException("Avaliacao nao encontrada");
         } catch (RestClientException e) {

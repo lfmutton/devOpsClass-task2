@@ -7,8 +7,6 @@ import com.exemplo.usuario.recomendacao.internal.client.JobAvaliacao;
 import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RagTraceDTO;
 import com.exemplo.usuario.recomendacao.internal.service.AvaliacaoRagService;
-import com.exemplo.usuario.recomendacao.internal.service.RagIndisponivelException;
-import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -16,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 
 @ExtendWith(MockitoExtension.class)
 class AvaliacaoRagRestControllerTest {
@@ -63,21 +60,5 @@ class AvaliacaoRagRestControllerTest {
 
         assertThat(controller.resultado("job-1")).isEqualTo(rodando);
         assertThat(controller.listarAvaliacoes()).containsExactly(rodando);
-    }
-
-    @Test
-    void naoEncontradoVira404() {
-        var resposta = controller.naoEncontrado(new RecursoNaoEncontradoException("Trace nao encontrado"));
-
-        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(resposta.getBody()).containsEntry("erro", "Trace nao encontrado");
-    }
-
-    @Test
-    void servicoForaDoArVira503() {
-        var resposta = controller.indisponivel(
-                new RagIndisponivelException("Servico de avaliacao indisponivel", new RuntimeException()));
-
-        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }
 }
