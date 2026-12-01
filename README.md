@@ -190,6 +190,7 @@ flowchart TB
     subgraph core["Core — monólito modular"]
         shared["<b>shared</b><br/>Segurança (HTTP Basic), Swagger,<br/>erros globais, <b>Outbox</b>"]
         usuario["<b>usuario</b><br/>Cadastro de usuários"]
+        colaborador["<b>colaborador</b><br/>Cadastro e consulta<br/>de colaboradores (RF01)"]
         curso["<b>curso</b><br/>Catálogo de cursos"]
         matricula["<b>matricula</b><br/>Matrícula e conclusão"]
         assinatura["<b>assinatura</b><br/>Plano e créditos"]
@@ -225,7 +226,7 @@ flowchart TB
 
     classDef modulo fill:#85bbf0,stroke:#5d82a8,color:#000
     classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
-    class shared,usuario,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
+    class shared,usuario,colaborador,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
     class gateway,mlapi,rabbit,db,gemini externo
 ```
 
@@ -233,7 +234,8 @@ flowchart TB
 |---|---|---|
 | `shared` | Segurança, OpenAPI, tratamento global de erros e **Outbox** (`Outbox.registrar` dentro da transação; o `OutboxPublisher` publica depois do commit, com *publisher confirm*). Não depende de ninguém | `/home` |
 | `usuario` | Cadastro de usuários. Publica `UsuarioCriadoEvent` | `GET/POST /api/usuarios` |
-| `curso` | Catálogo de cursos. Publica `CursoCriadoEvent` | `GET/POST /api/cursos` |
+| `colaborador` | Cadastro e consulta de colaboradores (RF01). Nome e e-mail são value objects, e o e-mail é único (repetido = 409). `ColaboradorService` é a API pública para os outros módulos | `GET/POST /api/colaboradores`, `GET /api/colaboradores/{id}` |
+| `curso` | Catálogo de cursos (RF01). Publica `CursoCriadoEvent` | `GET/POST /api/cursos`, `GET /api/cursos/{id}` |
 | `matricula` | Matrícula, conclusão e nota | `/api/matriculas/**` |
 | `assinatura` / `mensalidade` | Plano, créditos e situação da mensalidade | `PUT /api/usuarios/{id}/mensalidade` |
 | `documento` | Documentos institucionais que o RAG consulta. Publica `DocumentoPublicadoEvent` | `GET/POST/PUT /api/documentos` |
@@ -242,7 +244,7 @@ flowchart TB
 | `treinamento` | Grava a solicitação, responde **202** e publica `treinamento.solicitado` pelo outbox. Consome `treinamento.status` de forma idempotente, ignorando status atrasado | `POST /api/treinamentos`, `GET /api/treinamentos/{id}` |
 | `agente` | Consentimento do colaborador. Cria a tarefa e gera um JWT por tarefa, só com os escopos consentidos (válido por 2 h). Ferramentas para o agente, onde toda chamada confere escopo e consentimento e vai para a auditoria | `/api/consentimentos`, `POST /api/agentes/tarefas`, `GET /api/agentes/auditoria`, `POST /ferramentas/colaboradores/{id}/lembretes` |
 
-> Os módulos `colaborador` e `avaliacao` (cadastro do colaborador e avaliação de competências, pessoa 1) ainda não estão na `main`. Quando entrarem, a `avaliacao` vai usar o `ClassificacaoClient` acima.
+> O módulo `avaliacao` (avaliação de competências, pessoa 1) ainda não está na `main`. Quando entrar, ele vai usar o `ColaboradorService` e o `ClassificacaoClient` acima.
 
 ### 4.2 ml-service
 
@@ -508,6 +510,7 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 | Requisito | Como é atendido |
 |---|---|
+| **RF01** — cadastro e consulta de colaboradores e cursos | Módulos `colaborador` (`/api/colaboradores`) e `curso` (`/api/cursos`): cadastro (201), listagem e consulta por id (404 se não existe) |
 | **RF02** — classificação do nível | `ClassificacaoClient` (core) → `POST /classificacoes` (ml-service, regressão logística do scikit-learn) |
 | **RF03** — recomendação de cursos | Módulo `recomendacao`: RAG com pgvector + Gemini, com fontes citadas, e avaliação offline com RAGAS (`rag-evaluation`) |
 | **RF04** — agentes | Módulo `agente`: tarefas com token por tarefa e ferramentas em `/ferramentas/**` |
