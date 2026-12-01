@@ -7,6 +7,10 @@ Na pasta loadtest/:
 
 No fim, o processo sai com codigo 1 se o RNF01 nao for atendido.
 Limites configuraveis: RNF01_P95_MS (padrao 2000) e RNF01_MAX_FALHAS (padrao 0.01).
+
+Tambem e mostrada (sem reprovar) a fracao de respostas acima do timeout do
+ClassificacaoClient do core (TIMEOUT_CORE_MS, padrao 1500): acima disso o core
+desiste, usa o fallback e conta falha no circuit breaker.
 """
 
 import os
@@ -17,6 +21,8 @@ from locust import HttpUser, between, events, task
 COMPETENCIAS = ["java", "sql", "python", "cloud", "devops", "testes", "arquitetura", "comunicacao"]
 LIMITE_P95_MS = float(os.getenv("RNF01_P95_MS", "2000"))
 LIMITE_FALHAS = float(os.getenv("RNF01_MAX_FALHAS", "0.01"))
+# plataforma.ml.timeout do core (application.properties)
+TIMEOUT_CORE_MS = float(os.getenv("TIMEOUT_CORE_MS", "1500"))
 
 
 def _avaliacao_aleatoria() -> dict:
@@ -60,5 +66,11 @@ def verificar_rnf01(environment, **_):
         f"{total.num_requests} requisicoes, p95 = {p95:.0f} ms (limite {LIMITE_P95_MS:.0f}), "
         f"falhas = {falhas:.2%} (limite {LIMITE_FALHAS:.0%}), "
         f"{getattr(environment.parsed_options, 'num_users', '?')} usuarios"
+    )
+    # response_times agrupa os tempos arredondados (ms -> quantidade); valor aproximado
+    acima = sum(n for ms, n in total.response_times.items() if ms > TIMEOUT_CORE_MS)
+    print(
+        f"Acima do timeout do core ({TIMEOUT_CORE_MS:.0f} ms): "
+        f"{acima / total.num_requests:.2%} das requisicoes viram fallback no core"
     )
     environment.process_exit_code = 0 if ok else 1
