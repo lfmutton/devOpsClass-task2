@@ -37,10 +37,10 @@ Cada integrante foi dono de uma parte da arquitetura. Abaixo está quem fez o qu
 
 | Integrante | GitHub | Responsabilidade | Requisitos |
 |---|---|---|---|
-| Luís Mutton — RA _(preencher)_ | [lfmutton](https://github.com/lfmutton) | RAG, avaliação do RAG, gateway, login e home | RF01 (login e home), RF03, RNF02, RNF03, RNF04 |
-| Lucas — RA _(preencher)_ | [lvt10](https://github.com/lvt10) | Infraestrutura, contratos, mensageria, treinamento e agentes | RF02 (integração), RF04, RF05, RNF01, RNF02, RNF03 |
-| William (Will) — RA _(preencher)_ | [WilliamRDias](https://github.com/WilliamRDias) | Machine Learning e cadastro de colaboradores | RF01, RF02, RF05, RNF01 |
-| Aliffer — RA _(preencher)_ | [alifferleonn](https://github.com/alifferleonn) | Documentos institucionais e front-end | RF03 (base de documentos), front-end |
+| Luís Mutton — RA _222287_ | [lfmutton](https://github.com/lfmutton) | RAG, avaliação do RAG, gateway, login e home | RF01 (login e home), RF03, RNF02, RNF03, RNF04 |
+| Lucas — RA _200354_ | [lvt10](https://github.com/lvt10) | Infraestrutura, contratos, mensageria, treinamento e agentes | RF02 (integração), RF04, RF05, RNF01, RNF02, RNF03 |
+| William (Will) — RA _235149_ | [WilliamRDias](https://github.com/WilliamRDias) | Machine Learning e cadastro de colaboradores | RF01, RF02, RF05, RNF01 |
+| Aliffer — RA _235401_ | [alifferleonn](https://github.com/alifferleonn) | Documentos institucionais e front-end | RF03 (base de documentos), front-end |
 
 ### Luís Mutton — RAG, avaliação, gateway e login
 
