@@ -86,7 +86,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'claims: sub, scope, colaborador_id, consentimento_id, exp'
+      description: 'JWT HS256 gerado pelo core por tarefa (vem na mensagem tarefa.agente). claims: iss=plataforma-core, sub, scope, colaborador_id, consentimento_id, tarefa_id, exp'
   parameters:
     ColaboradorId:
       name: colaboradorId

@@ -2,7 +2,8 @@ name: plataforma-formacao
 
 # cp .env.example .env antes de subir
 # docker compose up -d                      -> so infra
-# docker compose --profile app up -d --build -> infra + api
+# docker compose --profile ml up -d --build  -> infra + ml (api e worker)
+# docker compose --profile app up -d --build -> tudo (infra + ml + core)
 
 services:
   postgres:
@@ -85,14 +86,63 @@ services:
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       ML_SERVICE_URL: ${ML_SERVICE_URL:-http://ml-service:8000}
-      IA_SERVICE_URL: ${IA_SERVICE_URL:-http://ia-service:8000}
-      # RAG (modulo recomendacao): a chave vem do .env local, nunca do git
+      # RAG (modulo recomendacao): a chave vem do .env local, nunca do git.
+      # Sem chave o core sobe igual e /api/recomendacoes responde 503.
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
       # Avaliacao RAGAS (rag-evaluation/compose.rag.yml)
       RAG_EVALUATION_URL: ${RAG_EVALUATION_URL:-http://rag-evaluation:8000}
+      AGENTE_TOKEN_SECRET: ${AGENTE_TOKEN_SECRET:-}
     ports:
       - "${CORE_PORT:-8080}:8080"
+    networks:
+      - plataforma
+
+  # o core nao depende do ml: com o ml parado, o treinamento fica na fila (RNF02)
+  ml-service:
+    profiles: ["ml", "app"]
+    build: ./ml-service
+    image: plataforma-ml-service
+    container_name: plataforma-ml-service
+    restart: unless-stopped
+    environment:
+      MODELOS_DIR: /data/modelos
+      WEB_CONCURRENCY: ${ML_WEB_CONCURRENCY:-2}
+    ports:
+      - "${ML_SERVICE_PORT:-8000}:8000"
+    volumes:
+      - ml_modelos:/data/modelos
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - plataforma
+
+  ml-worker:
+    profiles: ["ml", "app"]
+    # mesma imagem do ml-service (build nos dois quebra com "already exists")
+    image: plataforma-ml-service
+    pull_policy: never
+    # sem container_name pra dar --scale ml-worker=3
+    command: ["python", "-m", "app.worker"]
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      ml-service:
+        condition: service_started
+    environment:
+      MODELOS_DIR: /data/modelos
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:?faltou no .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?faltou no .env}
+    volumes:
+      - ml_modelos:/data/modelos
+      - ./ml-service/datasets:/app/datasets:ro
     networks:
       - plataforma
 
@@ -100,6 +150,7 @@ volumes:
   postgres_data:
   rabbitmq_data:
   pgadmin_data:
+  ml_modelos:
 
 networks:
   plataforma:

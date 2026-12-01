@@ -1,18 +1,25 @@
 # contracts
 
-Primeira versão, falta o grupo revisar.
-
 - `ml-api.yaml`: `POST /classificacoes` (ml-service)
-- `ia-api.yaml`: `POST /recomendacoes` (ia-service)
 - `core-ferramentas.yaml`: endpoints que os agentes chamam no core
-- `mensagens/`: JSON Schema das filas `treinamento.solicitado`, `treinamento.status`, `documento.publicado` e `tarefa.agente`
+- `mensagens/`: JSON Schema das filas `treinamento.solicitado`, `treinamento.status` e `tarefa.agente`
 
 Toda mensagem tem `id` (uuid) pra dar pra ignorar duplicada. Os `examples` de cada schema servem pros testes e stubs.
 
+O RAG virou o módulo `recomendacao` do core (`POST /api/recomendacoes`), então saíram o `ia-api.yaml` e a fila `documento.publicado`. Documento novo agora é evento interno do core.
+
+## Agentes (módulo `agente` do core)
+
+1. O colaborador dá o consentimento: `POST /api/consentimentos` com os escopos e a validade.
+2. Alguém cria a tarefa: `POST /api/agentes/tarefas`. O core publica `tarefa.agente` com um `token` JWT só com os escopos consentidos (vale 2h).
+3. O agente chama `/ferramentas/...` com `Authorization: Bearer <token>`. A cada chamada o core confere o escopo, o colaborador e se o consentimento ainda vale (revogou = 403 na hora), e grava na auditoria (`GET /api/agentes/auditoria`).
+
+Mudei o `tarefa.agente`: entraram `tarefaId` e `token`. Precisa do ok de quem for consumir.
+
+Pronto: `POST .../lembretes`. Ainda não: `perfil` e `recomendacoes` (dependem do módulo `avaliacao`).
+
 ## Falta decidir
 
-- valores de `nivel` (coloquei INICIANTE / INTERMEDIARIO / AVANCADO)
-- escala das respostas (coloquei 0 a 5)
-- tipos de `tarefa.agente`
+- quem consome `tarefa.agente` agora que não tem mais ia-service
+- tipos de `tarefa.agente` (coloquei ORIENTACAO e ACOMPANHAMENTO)
 - quais ferramentas o agente precisa mesmo
-- consentimento dentro do token (`consentimento_id`) ou em header separado
