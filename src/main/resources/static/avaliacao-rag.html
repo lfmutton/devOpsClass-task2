@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Avaliação do RAG</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        /* So o que a pagina precisa alem do style.css: barras das notas e cartoes do resumo. */
+        /* min-width 0: sem isso a tabela larga empurra a pagina; assim ela rola dentro da .tabela-scroll */
+        .conteudo { min-width: 0; }
+        .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 8px; }
+        .cartao { border: 1px solid var(--hairline); border-radius: var(--raio-md); padding: 14px 16px; background: var(--canvas); }
+        .cartao span { display: block; color: var(--muted); font-size: 13px; }
+        .cartao strong { font-size: 26px; color: var(--ink); }
+        .nota { display: flex; align-items: center; gap: 8px; min-width: 190px; font-size: 13px; }
+        .nota .rotulo { width: 92px; color: var(--muted); }
+        .nota .barra { flex: 1; height: 8px; border-radius: var(--raio-full); background: var(--surface-strong); overflow: hidden; }
+        .nota .barra i { display: block; height: 100%; background: var(--primary); }
+        .nota .valor { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+        .resposta { max-width: 420px; white-space: pre-line; font-size: 13px; color: var(--body); }
+        .pequeno { font-size: 13px; color: var(--muted); }
+        td input { min-width: 180px; }
+        #login[hidden] { display: none; }
+    </style>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <h1>Avaliação do RAG</h1>
+        <p class="subtitulo">Notas RAGAS das recomendações (juiz: Gemini)</p>
+        <div class="sidebar-rodape">
+            <a href="/index.html">Voltar ao front</a>
+            <a href="/swagger-ui/index.html" target="_blank">Abrir Swagger</a>
+        </div>
+    </aside>
+
+    <main class="conteudo">
+        <div id="mensagem"></div>
+
+        <!-- So aparece se a API pedir login: as credenciais ficam so nesta aba (sessionStorage). -->
+        <section id="login" class="painel-acao" hidden>
+            <h2>Entrar</h2>
+            <label for="usuario">Usuário</label>
+            <input id="usuario" autocomplete="username">
+            <label for="senha">Senha</label>
+            <input id="senha" type="password" autocomplete="current-password">
+            <div class="botoes"><button onclick="entrar()">Entrar</button></div>
+        </section>
+
+        <section class="painel-tabela">
+            <div class="tabela-topo">
+                <h2>Resumo das avaliações concluídas</h2>
+                <button class="secundario" onclick="carregarTudo()">Atualizar</button>
+            </div>
+            <div class="resumo" id="resumo"></div>
+            <p class="pequeno">
+                Fidelidade (faithfulness): a resposta só afirma o que está nos contextos recuperados.
+                Relevância (answer_relevancy): a resposta atende ao pedido. Notas de 0 a 1.
+            </p>
+        </section>
+
+        <section class="painel-tabela">
+            <div class="tabela-topo">
+                <h2>Recomendações (traces)</h2>
+            </div>
+            <p class="pequeno">Cada linha é uma recomendação já feita. A referência é opcional: com ela, o RAGAS também mede a precisão e o recall do contexto.</p>
+            <div class="tabela-scroll">
+                <table>
+                    <thead><tr><th>Trace</th><th>Pedido</th><th>Resposta</th><th>Contextos</th><th>Referência (opcional)</th><th></th></tr></thead>
+                    <tbody id="traces"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="painel-tabela">
+            <div class="tabela-topo">
+                <h2>Avaliações</h2>
+            </div>
+            <div class="tabela-scroll">
+                <table>
+                    <thead><tr><th>Trace</th><th>Status</th><th>Notas</th><th>Pedida em</th></tr></thead>
+                    <tbody id="avaliacoes"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</div>
+<script src="/js/avaliacao-rag.js"></script>
+</body>
+</html>
