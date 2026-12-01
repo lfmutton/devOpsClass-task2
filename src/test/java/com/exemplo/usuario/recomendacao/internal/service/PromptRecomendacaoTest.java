@@ -29,6 +29,14 @@ class PromptRecomendacaoTest {
     }
 
     @Test
+    void regrasPrendemOMotivoAoConteudoDoCurso() {
+        // RAGAS (faithfulness): o motivo nao pode afirmar o que nao esta no contexto.
+        assertThat(PromptRecomendacao.REGRAS)
+                .contains("cita so temas escritos")
+                .contains("nao afirme nivel, publico, dificuldade ou beneficios");
+    }
+
+    @Test
     void naoMandaOColaboradorIdParaOGemini() {
         // RNF03: dado pessoal nao sai para o servico externo.
         assertThat(PromptRecomendacao.mensagem(pedido, List.of())).doesNotContain("42");
