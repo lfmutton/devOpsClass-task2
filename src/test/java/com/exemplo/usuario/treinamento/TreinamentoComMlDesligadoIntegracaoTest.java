@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
-import com.exemplo.usuario.treinamento.internal.repository.MensagemOutboxRepository;
+import com.exemplo.usuario.shared.outbox.MensagemOutboxRepository;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

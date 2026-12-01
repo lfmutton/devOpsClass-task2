@@ -4,7 +4,6 @@ import org.springframework.amqp.core.Declarables;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 // O core declara as filas tambem (nao so o ml): assim um pedido feito com o ml
 // desligado, ou antes dele subir a primeira vez, fica guardado na fila (RNF02).
@@ -12,7 +11,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 // senao o RabbitMQ recusa a declaracao com PRECONDITION_FAILED.
 // Tudo pela exchange padrao (""), routing key = nome da fila.
 @Configuration
-@EnableScheduling
 public class FilasTreinamento {
 
     public static final String SOLICITADO = "treinamento.solicitado";

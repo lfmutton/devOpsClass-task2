@@ -1,4 +1,4 @@
-package com.exemplo.usuario.treinamento.internal.mensageria;
+package com.exemplo.usuario.shared.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,8 +11,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-import com.exemplo.usuario.treinamento.internal.domain.MensagemOutbox;
-import com.exemplo.usuario.treinamento.internal.repository.MensagemOutboxRepository;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +37,7 @@ class OutboxPublisherTest {
     }
 
     private MensagemOutbox pendente() {
-        return new MensagemOutbox(UUID.randomUUID(), FilasTreinamento.SOLICITADO, "{}", Instant.now());
+        return new MensagemOutbox(UUID.randomUUID(), "treinamento.solicitado", "{}", Instant.now());
     }
 
     @Test
