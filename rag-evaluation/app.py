@@ -22,6 +22,11 @@ from pydantic import BaseModel, Field
 METRICAS_SEM_REFERENCIA = ["faithfulness", "answer_relevancy"]
 METRICAS_COM_REFERENCIA = ["context_precision", "context_recall"]
 
+# Limites para o job nao ficar "running" para sempre (ex.: cota do Gemini esgotada, 429).
+# Estourou? O job vira "failed" com o erro, e o core mostra isso.
+TENTATIVAS = int(os.getenv("RAGAS_MAX_RETRIES", "2"))
+TIMEOUT_SEGUNDOS = int(os.getenv("RAGAS_TIMEOUT_SECONDS", "60"))
+
 STORE = Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parent / "data"))) / "experiments"
 STORE.mkdir(parents=True, exist_ok=True)
 lock = threading.Lock()
@@ -83,6 +88,7 @@ def avaliar(req: EvaluateRequest) -> dict:
     from ragas.embeddings import LangchainEmbeddingsWrapper
     from ragas.llms import LangchainLLMWrapper
     from ragas.metrics import answer_relevancy, context_precision, context_recall, faithfulness
+    from ragas.run_config import RunConfig
 
     chave = os.getenv("LLM_API_KEY")
     if not chave:
@@ -98,6 +104,8 @@ def avaliar(req: EvaluateRequest) -> dict:
         model=os.getenv("RAGAS_JUDGE_MODEL", os.getenv("LLM_MODEL", "gemini-3.5-flash-lite")),
         google_api_key=chave,
         temperature=0,
+        max_retries=TENTATIVAS,
+        timeout=TIMEOUT_SEGUNDOS,
     )
     embeddings = GoogleGenerativeAIEmbeddings(
         model="models/" + os.getenv("EMBEDDING_MODEL", "gemini-embedding-001"),
@@ -108,6 +116,7 @@ def avaliar(req: EvaluateRequest) -> dict:
         metrics=metricas,
         llm=LangchainLLMWrapper(juiz),
         embeddings=LangchainEmbeddingsWrapper(embeddings),
+        run_config=RunConfig(timeout=TIMEOUT_SEGUNDOS, max_retries=TENTATIVAS, max_wait=10),
         raise_exceptions=True,
     )
     notas = resultado.to_pandas().iloc[0].to_dict()
@@ -118,7 +127,9 @@ def executar(job, req: EvaluateRequest):
     try:
         job.update(status="completed", scores=avaliar(req))
     except Exception as exc:
-        job.update(status="failed", error=f"{type(exc).__name__}: {exc}")
+        # so a primeira linha: o 429 do Google traz um dump enorme
+        resumo = str(exc).strip().splitlines()[0][:300] if str(exc).strip() else ""
+        job.update(status="failed", error=f"{type(exc).__name__}: {resumo}")
     finally:
         job["finished_at"] = agora()
         salvar(job)

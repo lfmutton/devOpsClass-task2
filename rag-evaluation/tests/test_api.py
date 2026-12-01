@@ -64,6 +64,17 @@ def test_erro_na_avaliacao_marca_o_job_como_failed(client, trace, monkeypatch):
     assert "scores" not in job
 
 
+def test_erro_longo_guarda_so_a_primeira_linha(client, trace, monkeypatch):
+    # o 429 do Google vem com um dump de varias linhas; o front so precisa do resumo
+    def falha(req):
+        raise RuntimeError("429 cota esgotada\n" + "detalhe\n" * 50)
+    monkeypatch.setattr(app, "avaliar", falha)
+
+    job_id = client.post("/experiments/run", json=trace).json()["id"]
+
+    assert client.get(f"/experiments/{job_id}").json()["error"] == "RuntimeError: 429 cota esgotada"
+
+
 def test_id_invalido_devolve_400(client):
     assert client.get("/experiments/nao-e-uuid").status_code == 400
 

@@ -19,9 +19,9 @@ class ResultadoFalso:
 def evaluate_falso(monkeypatch):
     chamadas = {}
 
-    def evaluate(dataset, metrics, llm, embeddings, raise_exceptions):
+    def evaluate(dataset, metrics, llm, embeddings, run_config, raise_exceptions):
         chamadas.update(registro=dataset.to_list()[0], metricas=[m.name for m in metrics],
-                        llm=llm, raise_exceptions=raise_exceptions)
+                        llm=llm, run_config=run_config, raise_exceptions=raise_exceptions)
         return ResultadoFalso({m.name: 0.75 for m in metrics})
 
     monkeypatch.setattr(ragas, "evaluate", evaluate)
@@ -69,6 +69,19 @@ def test_juiz_usa_o_modelo_do_ambiente(evaluate_falso, monkeypatch):
     app.avaliar(req())
 
     assert evaluate_falso["llm"].langchain_llm.model.endswith("gemini-juiz-teste")
+
+
+def test_limita_tentativas_e_tempo_para_o_job_nao_travar(evaluate_falso, monkeypatch):
+    # com a cota do Gemini esgotada (429), sem limite o job ficava "running" para sempre
+    monkeypatch.setattr(app, "TENTATIVAS", 1)
+    monkeypatch.setattr(app, "TIMEOUT_SEGUNDOS", 30)
+
+    app.avaliar(req())
+
+    assert evaluate_falso["run_config"].max_retries == 1
+    assert evaluate_falso["run_config"].timeout == 30
+    assert evaluate_falso["llm"].langchain_llm.max_retries == 1
+    assert evaluate_falso["llm"].langchain_llm.timeout == 30
 
 
 @pytest.mark.parametrize("valor, esperado", [(0.5, 0.5), (1, 1.0), (None, None), (float("nan"), None)])
