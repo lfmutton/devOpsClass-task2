@@ -1,6 +1,6 @@
 # ml-service
 
-Serviço de ML da Plataforma de Formação Inteligente (pessoa 3).
+Serviço de ML do SmartSea (pessoa 3).
 
 - `POST /classificacoes`: classifica o nível do colaborador (contrato em `contracts/ml-api.yaml`).
 - Worker que consome `treinamento.solicitado` e publica `treinamento.status`.

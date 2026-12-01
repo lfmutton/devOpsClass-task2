@@ -347,3 +347,58 @@ tbody td.vazio {
     .painel-tabela { flex: none; }
     .tabela-scroll { max-height: 60vh; }
 }
+
+/* ---------- Home: entrar e cadastrar (index.html) ---------- */
+
+body.home {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+}
+
+.home-cartao {
+    width: 100%;
+    max-width: 420px;
+    background: var(--painel);
+    border: 1px solid var(--hairline);
+    border-radius: var(--raio-md);
+    box-shadow: var(--sombra);
+    padding: 32px 28px 28px;
+}
+
+.home-cartao h1 {
+    font-size: 24px;
+    line-height: 1.2;
+    margin: 0 0 6px;
+    color: var(--primary);
+}
+
+.home-sub { margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+
+.abas {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 18px;
+    background: var(--campo);
+    border-radius: var(--raio-full);
+}
+
+.abas .aba {
+    flex: 1;
+    background: transparent;
+    color: var(--muted);
+    border-radius: var(--raio-full);
+}
+
+.abas .aba:hover { background: var(--surface-soft); color: var(--ink); }
+.abas .aba.ativa { background: var(--primary); color: var(--on-primary); }
+
+.home-cartao form .botoes button { width: 100%; }
+.home-cartao #mensagem:empty { display: none; }
+
+/* painel: quem entrou (sessao.js) e dicas */
+.sidebar-rodape .quem { margin: 0 0 2px; font-size: 13px; color: var(--body); }
+.dica { margin: -6px 0 14px; font-size: 13px; color: var(--muted); }

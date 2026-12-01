@@ -4,9 +4,7 @@ import com.exemplo.usuario.assinatura.AssinaturaService;
 import com.exemplo.usuario.usuario.MensalidadeConsulta;
 import com.exemplo.usuario.usuario.UsuarioCriadoEvent;
 import com.exemplo.usuario.usuario.dto.UsuarioResponseDTO;
-import com.exemplo.usuario.usuario.internal.domain.EmailUsuario;
 import com.exemplo.usuario.usuario.internal.domain.Usuario;
-import com.exemplo.usuario.usuario.internal.dto.UsuarioRequestDTO;
 import com.exemplo.usuario.usuario.internal.repository.UsuarioRepository;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -14,8 +12,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 // Camada: SERVICE.
-// Caso de uso de CRIACAO de usuario, numa unica transacao:
+// Caso de uso de CRIACAO do perfil de aluno (cadastro unico com o colaborador), numa transacao:
 // salva o usuario, cria a assinatura BASICA e publica UsuarioCriadoEvent.
 // O modulo mensalidade escuta o evento e cria a mensalidade PAGA,
 // sem que o usuario precise conhecer o modulo mensalidade.
@@ -43,28 +43,25 @@ public class CadastroUsuarioService {
         this.mapper = mapper;
     }
 
+    // Cadastro unico: o perfil de aluno nasce com o MESMO id do colaborador
+    // (ColaboradorCriadoEvent, ou no login de uma conta antiga sem perfil: ColaboradorEntrouEvent).
+    // O login e feito pelo colaborador (JWT); a senha deste perfil nunca e usada, entao recebe
+    // um valor aleatorio. Se o perfil ja existe, nada acontece.
     @Transactional
-    public UsuarioResponseDTO criar(UsuarioRequestDTO dto) {
-        // O Value Object EmailUsuario valida e normaliza (trim + minusculas).
-        String emailNormalizado = new EmailUsuario(dto.getEmail()).getValor();
-
-        // Valida regra de unicidade antes de persistir.
-        if (repository.existsByPerfilEmailValor(emailNormalizado)) {
-            throw new RuntimeException("E-mail ja cadastrado");
+    public void criarParaColaborador(Long colaboradorId, String nome, String email) {
+        if (repository.existsById(colaboradorId)) {
+            return;
         }
-
-        // A senha e criptografada na camada de service (nunca no controller nem no repository).
-        Usuario usuario = new Usuario(dto.getNome(), emailNormalizado, passwordEncoder.encode(dto.getSenha()));
-        Usuario salvo = repository.save(usuario);
-        Long id = salvo.getId();
+        String senhaQueNuncaEUsada = passwordEncoder.encode(UUID.randomUUID().toString());
+        Usuario salvo = repository.save(new Usuario(colaboradorId, nome, email, senhaQueNuncaEUsada));
 
         // Os outros modulos so precisam do id do usuario.
-        assinaturaService.criarParaUsuario(id);
+        assinaturaService.criarParaUsuario(colaboradorId);
         // O listener do modulo mensalidade roda aqui mesmo, na mesma transacao.
-        eventos.publishEvent(new UsuarioCriadoEvent(id));
+        eventos.publishEvent(new UsuarioCriadoEvent(colaboradorId));
 
         // Libera o acesso desde o cadastro e grava as flags atualizadas.
-        salvo.validarAcessoPlataforma(mensalidadeConsulta.estaPaga(id));
-        return mapper.de(repository.save(salvo));
+        salvo.validarAcessoPlataforma(mensalidadeConsulta.estaPaga(colaboradorId));
+        repository.save(salvo);
     }
 }

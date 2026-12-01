@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class UsuarioMensalidadeTest {
 
     private Usuario novoUsuario() {
-        return new Usuario("Fulano", "fulano@teste.com", "senha123");
+        return new Usuario(1L, "Fulano", "fulano@teste.com", "senha123");
     }
 
     @Test

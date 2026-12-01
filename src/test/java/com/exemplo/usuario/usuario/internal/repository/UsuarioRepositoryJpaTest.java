@@ -25,7 +25,7 @@ class UsuarioRepositoryJpaTest {
     private EntityManager entityManager;
 
     private Usuario salvarUsuario() {
-        var usuario = new Usuario("Fulano", "fulano@teste.com", "hash");
+        var usuario = new Usuario(1L, "Fulano", "fulano@teste.com", "hash");
         usuario.validarAcessoPlataforma(true);
         return usuarioRepository.save(usuario);
     }

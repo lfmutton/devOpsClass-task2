@@ -90,6 +90,7 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
       AGENTE_TOKEN_SECRET: ${AGENTE_TOKEN_SECRET:-}
+      AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:-}
     # sem porta publicada: so o gateway (rede interna) chega no core
     networks:
       - plataforma

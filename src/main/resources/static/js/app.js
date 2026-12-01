@@ -1,10 +1,11 @@
-const AUTH = "Basic " + btoa("admin:123456");
+// Autenticacao: o JWT da sessao (sessao.js), enviado como Bearer em cabecalhosAuth().
 
 const SECOES = {
     usuarios: { titulo: "Usuários", colunas: ["ID", "Nome", "Plano", "Créditos", "Concluídos", "Moedas", "Mensalidade", "Acesso"] },
     cursos: { titulo: "Cursos", colunas: ["ID", "Título", "Descrição"] },
-    matriculas: { titulo: "Matrículas", colunas: ["ID", "Curso", "Status", "Nota", "Bônus"] },
-    mensalidade: { titulo: "Mensalidade", colunas: ["ID", "Nome", "Mensalidade", "Acesso"] }
+    matriculas: { titulo: "Minhas matrículas", colunas: ["ID", "Curso", "Status", "Nota", "Bônus"] },
+    mensalidade: { titulo: "Mensalidade", colunas: ["ID", "Nome", "Mensalidade", "Acesso"] },
+    colaboradores: { titulo: "Colaboradores", colunas: ["ID", "Nome", "E-mail", "Cargo", "Área"] }
 };
 
 let secaoAtual = "usuarios";
@@ -29,11 +30,16 @@ async function api(url, options = {}) {
         ...options,
         headers: {
             "Content-Type": "application/json",
-            "Authorization": AUTH,
+            ...cabecalhosAuth(),
             ...(options.headers || {})
         }
     });
 
+    // token vencido ou invalido: volta para a home para entrar de novo
+    if (response.status === 401) {
+        sair();
+        throw new Error("Sessão expirada. Entre de novo.");
+    }
     if (response.status === 204) return null;
     const text = await response.text();
     if (!response.ok) {
@@ -89,6 +95,8 @@ function renderTabela(colunas, linhas) {
 
 function selecionarSecao(secao) {
     secaoAtual = secao;
+    // aviso de outra aba nao fica preso na tela
+    mostrarMensagem("", "");
 
     document.querySelectorAll(".nav-item").forEach(btn => {
         btn.classList.toggle("ativo", btn.dataset.secao === secao);
@@ -102,31 +110,20 @@ function selecionarSecao(secao) {
 
     if (secao === "usuarios") listarUsuarios();
     if (secao === "cursos") listarCursos();
-    // matriculas e mensalidade dependem de um ID informado pelo usuario,
-    // entao a tabela comeca vazia ate uma acao ser executada.
+    if (secao === "colaboradores") listarColaboradores();
+    if (secao === "matriculas") listarMinhasMatriculas();
+    // mensalidade depende de um ID informado, entao a tabela comeca vazia.
 }
 
 function atualizarSecaoAtual() {
     if (secaoAtual === "usuarios") listarUsuarios();
     else if (secaoAtual === "cursos") listarCursos();
-    else if (secaoAtual === "matriculas") listarMatriculasUsuario();
+    else if (secaoAtual === "matriculas") listarMinhasMatriculas();
+    else if (secaoAtual === "colaboradores") listarColaboradores();
     else mostrarMensagem("Informe o usuário e atualize a mensalidade para ver o resultado.", "erro");
 }
 
 // ---------- Usuarios ----------
-
-async function criarUsuario() {
-    const payload = {
-        nome: document.getElementById("nome").value,
-        email: document.getElementById("email").value,
-        senha: document.getElementById("senha").value
-    };
-    await executar(
-        () => api("/api/usuarios", { method: "POST", body: JSON.stringify(payload) }),
-        "Usuário criado com sucesso."
-    );
-    listarUsuarios();
-}
 
 async function listarUsuarios() {
     const usuarios = await executar(() => api("/api/usuarios"));
@@ -155,20 +152,39 @@ async function listarCursos() {
     renderTabela(SECOES.cursos.colunas, cursos.map(c => [c.id, c.titulo, c.descricao ?? "-"]));
 }
 
-// ---------- Matriculas ----------
+// ---------- Colaboradores (RF01) ----------
+
+function linhaColaborador(c) {
+    return [c.id, c.nome, c.email, c.cargo ?? "-", c.area ?? "-"];
+}
+
+async function listarColaboradores() {
+    const colaboradores = await executar(() => api("/api/colaboradores"));
+    renderTabela(SECOES.colaboradores.colunas, colaboradores.map(linhaColaborador));
+}
+
+async function buscarColaborador() {
+    const id = document.getElementById("colaboradorId").value.trim();
+    if (!id) {
+        mostrarMensagem("Informe o ID do colaborador.", "erro");
+        return;
+    }
+    const colaborador = await executar(() => api(`/api/colaboradores/${encodeURIComponent(id)}`));
+    renderTabela(SECOES.colaboradores.colunas, [linhaColaborador(colaborador)]);
+}
+
+// ---------- Matriculas (de quem esta logado) ----------
 
 async function matricular() {
     const payload = {
-        usuarioId: Number(document.getElementById("matUsuarioId").value),
         cursoId: Number(document.getElementById("matCursoId").value),
         bonus: document.getElementById("matBonus").value === "true"
     };
     const resultado = await executar(
-        () => api("/api/matriculas", { method: "POST", body: JSON.stringify(payload) })
+        () => api("/api/matriculas/minhas", { method: "POST", body: JSON.stringify(payload) })
     );
-    mostrarMensagem(`Matrícula ${resultado.id} criada para ${resultado.usuarioNome}.`, "sucesso");
-    document.getElementById("consultaUsuarioId").value = payload.usuarioId;
-    listarMatriculasUsuario();
+    mostrarMensagem(`Matrícula ${resultado.id} criada em ${resultado.cursoTitulo}.`, "sucesso");
+    listarMinhasMatriculas();
 }
 
 async function concluirMatricula() {
@@ -178,12 +194,11 @@ async function concluirMatricula() {
         () => api(`/api/matriculas/${id}/concluir`, { method: "PUT", body: JSON.stringify(payload) })
     );
     mostrarMensagem(`Matrícula ${resultado.id} concluída com status ${resultado.status}.`, "sucesso");
-    if (document.getElementById("consultaUsuarioId").value) listarMatriculasUsuario();
+    listarMinhasMatriculas();
 }
 
-async function listarMatriculasUsuario() {
-    const usuarioId = document.getElementById("consultaUsuarioId").value;
-    const matriculas = await executar(() => api(`/api/matriculas/usuario/${usuarioId}`));
+async function listarMinhasMatriculas() {
+    const matriculas = await executar(() => api("/api/matriculas/minhas"));
     renderTabela(SECOES.matriculas.colunas, matriculas.map(m => [
         m.id, m.cursoTitulo, m.status, m.notaFinal ?? "-", m.bonus ? "Sim" : "Não"
     ]));
@@ -205,5 +220,5 @@ async function atualizarMensalidade() {
 
 // ---------- Inicializacao ----------
 
-// /index.html#cursos abre direto na secao (usado pelas abas da pagina de avaliacao do RAG)
+// /painel.html#cursos abre direto na secao (usado pelas abas da pagina de avaliacao do RAG)
 selecionarSecao(SECOES[location.hash.slice(1)] ? location.hash.slice(1) : "usuarios");

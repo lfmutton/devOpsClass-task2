@@ -48,7 +48,7 @@ class ColaboradorRestControllerTest {
         mvc.perform(post("/api/colaboradores")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nome": "Ana", "email": "ana@empresa.com", "cargo": "Analista", "area": "TI"}
+                                {"nome": "Ana", "email": "ana@empresa.com", "cargo": "Analista", "area": "TI", "senha": "segredo1"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
@@ -60,11 +60,12 @@ class ColaboradorRestControllerTest {
         mvc.perform(post("/api/colaboradores")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nome": " ", "email": "nao-e-email"}
+                                {"nome": " ", "email": "nao-e-email", "senha": "123"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erros.nome").value("Nome e obrigatorio"))
-                .andExpect(jsonPath("$.erros.email").value("E-mail invalido"));
+                .andExpect(jsonPath("$.erros.email").value("E-mail invalido"))
+                .andExpect(jsonPath("$.erros.senha").value("Senha deve ter de 6 a 72 caracteres"));
 
         verify(service, never()).criar(any());
     }
@@ -77,7 +78,7 @@ class ColaboradorRestControllerTest {
         mvc.perform(post("/api/colaboradores")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"nome": "Ana", "email": "ana@empresa.com"}
+                                {"nome": "Ana", "email": "ana@empresa.com", "senha": "segredo1"}
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.erro").value("Ja existe colaborador com o e-mail ana@empresa.com"));

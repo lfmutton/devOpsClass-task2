@@ -3,9 +3,13 @@ package com.exemplo.usuario.colaborador;
 import com.exemplo.usuario.colaborador.dto.ColaboradorRequestDTO;
 import com.exemplo.usuario.colaborador.dto.ColaboradorResponseDTO;
 import com.exemplo.usuario.colaborador.internal.domain.Colaborador;
+import com.exemplo.usuario.colaborador.internal.domain.CredencialColaborador;
 import com.exemplo.usuario.colaborador.internal.repository.ColaboradorRepository;
+import com.exemplo.usuario.colaborador.internal.repository.CredencialColaboradorRepository;
 import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
 
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,9 +21,16 @@ import java.util.List;
 public class ColaboradorService {
 
     private final ColaboradorRepository repository;
+    private final CredencialColaboradorRepository credenciais;
+    private final PasswordEncoder senhas;
+    private final ApplicationEventPublisher eventos;
 
-    public ColaboradorService(ColaboradorRepository repository) {
+    public ColaboradorService(ColaboradorRepository repository, CredencialColaboradorRepository credenciais,
+                              PasswordEncoder senhas, ApplicationEventPublisher eventos) {
         this.repository = repository;
+        this.credenciais = credenciais;
+        this.senhas = senhas;
+        this.eventos = eventos;
     }
 
     @Transactional(readOnly = true)
@@ -42,7 +53,12 @@ public class ColaboradorService {
         if (repository.existsByEmailValor(colaborador.getEmail())) {
             throw new ColaboradorJaCadastradoException(colaborador.getEmail());
         }
-        return toDTO(repository.save(colaborador));
+        Colaborador salvo = repository.save(colaborador);
+        // a senha vai so como hash BCrypt, numa tabela propria (CredencialColaborador)
+        credenciais.save(new CredencialColaborador(salvo.getId(), senhas.encode(dto.senha())));
+        // cadastro unico: o modulo usuario cria o perfil de aluno (matriculas) na mesma transacao
+        eventos.publishEvent(new ColaboradorCriadoEvent(salvo.getId(), salvo.getNome(), salvo.getEmail()));
+        return toDTO(salvo);
     }
 
     private ColaboradorResponseDTO toDTO(Colaborador c) {

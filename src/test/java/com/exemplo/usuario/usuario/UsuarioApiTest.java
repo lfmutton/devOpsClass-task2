@@ -50,7 +50,7 @@ class UsuarioApiTest {
     }
 
     private Usuario usuarioExistente() {
-        var usuario = new Usuario("Fulano", "fulano@teste.com", "hash");
+        var usuario = new Usuario(1L, "Fulano", "fulano@teste.com", "hash");
         ReflectionTestUtils.setField(usuario, "id", 1L);
         when(repository.findById(1L)).thenReturn(Optional.of(usuario));
         return usuario;

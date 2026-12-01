@@ -1,5 +1,9 @@
 package com.exemplo.usuario.matricula.internal.controller;
 
+import com.exemplo.usuario.matricula.internal.dto.MinhaMatriculaRequestDTO;
+import com.exemplo.usuario.matricula.internal.service.MinhasMatriculasService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import com.exemplo.usuario.matricula.internal.dto.ConcluirMatriculaRequestDTO;
 import com.exemplo.usuario.matricula.internal.dto.MatriculaRequestDTO;
 import com.exemplo.usuario.matricula.internal.dto.MatriculaResponseDTO;
@@ -28,10 +32,27 @@ import java.util.List;
 public class MatriculaRestController {
 
     private final MatriculaService service;
+    private final MinhasMatriculasService minhas;
 
     // Injecao de dependencia por construtor.
-    public MatriculaRestController(MatriculaService service) {
+    public MatriculaRestController(MatriculaService service, MinhasMatriculasService minhas) {
         this.service = service;
+        this.minhas = minhas;
+    }
+
+    // Matricula de quem esta logado: o usuario vem do JWT, sem digitar o id.
+    @PostMapping("/minhas")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Matricular o colaborador logado em um curso")
+    public MatriculaResponseDTO matricularMe(@AuthenticationPrincipal Jwt sessao,
+                                             @Valid @RequestBody MinhaMatriculaRequestDTO dto) {
+        return minhas.matricular(sessao, dto.cursoId(), dto.bonus());
+    }
+
+    @GetMapping("/minhas")
+    @Operation(summary = "Listar as matriculas do colaborador logado")
+    public List<MatriculaResponseDTO> listarMinhas(@AuthenticationPrincipal Jwt sessao) {
+        return minhas.listar(sessao);
     }
 
     @PostMapping

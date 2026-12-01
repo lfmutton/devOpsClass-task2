@@ -3,7 +3,7 @@ package com.exemplo.usuario;
 import com.exemplo.usuario.mensalidade.MensalidadeService;
 import com.exemplo.usuario.mensalidade.internal.dto.MensalidadeRequestDTO;
 import com.exemplo.usuario.mensalidade.internal.service.AtualizacaoMensalidadeService;
-import com.exemplo.usuario.usuario.internal.dto.UsuarioRequestDTO;
+import com.exemplo.usuario.usuario.UsuarioApi;
 import com.exemplo.usuario.usuario.internal.service.CadastroUsuarioService;
 
 import org.junit.jupiter.api.Test;
@@ -11,6 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,12 +36,14 @@ class CadastroEMensalidadeIntegracaoTest {
     @Autowired
     private MensalidadeService mensalidadeService;
 
-    private UsuarioRequestDTO novoUsuario() {
-        var dto = new UsuarioRequestDTO();
-        dto.setNome("Fulano");
-        dto.setEmail("fulano@integracao.com");
-        dto.setSenha("senha123");
-        return dto;
+    @Autowired
+    private UsuarioApi usuarios;
+
+    // cadastro unico: o perfil de aluno nasce com o id do colaborador
+    private Long novoUsuario() {
+        Long id = ThreadLocalRandom.current().nextLong(1_000_000, 2_000_000_000);
+        cadastro.criarParaColaborador(id, "Fulano", "fulano" + id + "@integracao.com");
+        return id;
     }
 
     private MensalidadeRequestDTO status(String valor) {
@@ -51,7 +55,7 @@ class CadastroEMensalidadeIntegracaoTest {
     @Test
     void cadastroDeveCriarMensalidadePagaPeloEventoELiberarAcesso() {
         // QUANDO
-        var usuario = cadastro.criar(novoUsuario());
+        var usuario = usuarios.reavaliarAcesso(novoUsuario());
 
         // ENTAO
         assertTrue(mensalidadeService.estaPaga(usuario.id()));
@@ -63,7 +67,7 @@ class CadastroEMensalidadeIntegracaoTest {
     @Test
     void atualizarMensalidadeDeveCongelarELiberarDeNovo() {
         // DADO
-        var id = cadastro.criar(novoUsuario()).id();
+        var id = novoUsuario();
 
         // QUANDO
         var pendente = atualizacao.atualizarStatus(id, status("PENDENTE"));
