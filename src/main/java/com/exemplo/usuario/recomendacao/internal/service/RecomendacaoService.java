@@ -4,6 +4,7 @@ import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoResponseDTO;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @Profile("postgres")
+@ConditionalOnProperty(name = "plataforma.rag.habilitado", havingValue = "true", matchIfMissing = true)
 public class RecomendacaoService {
 
     static final int TOP_K = 5;
