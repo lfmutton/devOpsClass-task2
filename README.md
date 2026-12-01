@@ -64,347 +64,161 @@ Para parar, use `docker compose down`. Para apagar também os dados (volumes), u
 
 ## 2. C4 — Nível 1: Contexto
 
-Mostra quem usa a plataforma e com quais sistemas externos ela conversa.
-
 ```mermaid
-flowchart TB
-    colab(["<b>Colaborador</b><br/>[Pessoa]<br/>Faz a avaliação de competências<br/>e recebe recomendações de cursos"])
-    rh(["<b>Gestor / RH</b><br/>[Pessoa]<br/>Cadastra cursos e documentos,<br/>pede treinamento do modelo<br/>e cria tarefas para os agentes"])
+flowchart LR
+    colab(["Colaborador<br/>[Pessoa]"])
+    rh(["Gestor / RH<br/>[Pessoa]"])
+    sistema["Plataforma de Formação Inteligente<br/>[Sistema]<br/>cursos, classificação, recomendação"]
+    gemini["Google Gemini<br/>[Sistema externo]<br/>LLM"]
+    agente["Agente de IA<br/>[Sistema externo]"]
 
-    plataforma["<b>Plataforma de Formação Inteligente</b><br/>[Sistema]<br/>Cadastro, avaliação, classificação de nível (ML),<br/>recomendação de cursos (RAG) e agentes"]
+    colab -- "consulta cursos e recomendações [HTTPS]" --> sistema
+    rh -- "cadastra cursos e documentos [HTTPS]" --> sistema
+    sistema -- "gera recomendações [HTTPS]" --> gemini
+    sistema -- "envia tarefas [fila]" --> agente
+    agente -- "usa ferramentas com consentimento [HTTPS]" --> sistema
 
-    gemini["<b>Google Gemini</b><br/>[Sistema externo]<br/>LLM e embeddings"]
-    agente["<b>Agente de IA</b><br/>[Sistema externo]<br/>Executa tarefas de orientação<br/>e acompanhamento"]
-
-    colab -- "Usa<br/>[HTTP]" --> plataforma
-    rh -- "Administra<br/>[HTTP]" --> plataforma
-    plataforma -- "Gera recomendações e embeddings,<br/>julga a qualidade do RAG<br/>[HTTPS / API]" --> gemini
-    plataforma -- "Envia tarefa com token<br/>de escopo restrito<br/>[AMQP]" --> agente
-    agente -- "Age só pelas ferramentas do core<br/>[HTTP + Bearer token]" --> plataforma
-
-    classDef pessoa fill:#08427b,stroke:#052e56,color:#fff
-    classDef sistema fill:#1168bd,stroke:#0b4884,color:#fff
-    classDef externo fill:#999999,stroke:#6b6b6b,color:#fff
+    classDef pessoa fill:#08427b,color:#fff
+    classDef sis fill:#1168bd,color:#fff
+    classDef ext fill:#999,color:#fff
     class colab,rh pessoa
-    class plataforma sistema
-    class gemini,agente externo
+    class sistema sis
+    class gemini,agente ext
 ```
 
-| Elemento | Papel |
-|---|---|
-| Colaborador | Responde a avaliação de competências e recebe a classificação de nível e as recomendações de cursos |
-| Gestor / RH | Cadastra cursos e documentos institucionais, solicita o treinamento do modelo, registra consentimentos e cria tarefas para os agentes |
-| Google Gemini | LLM usada para gerar as recomendações, os embeddings e também como juiz na avaliação do RAG. A chave fica só no `.env` ou nos *secrets* |
-| Agente de IA | Recebe tarefas pela fila `tarefa.agente` e só pode agir chamando as ferramentas do core com um token de escopo restrito. Nunca acessa o banco. O consumidor dessa fila ainda está em definição pelo grupo (ver `contracts/README.md`) |
+**Legenda:** azul-escuro = pessoa · azul = nosso sistema · cinza = sistema externo
 
 ---
 
 ## 3. C4 — Nível 2: Contêineres
 
-Reflete o [docker-compose.yml](docker-compose.yml). Cada caixa é um contêiner.
-
 ```mermaid
-flowchart TB
-    colab(["<b>Colaborador</b><br/>[Pessoa]"])
-    rh(["<b>Gestor / RH</b><br/>[Pessoa]"])
-    gemini["<b>Google Gemini</b><br/>[Sistema externo]"]
-    agente["<b>Agente de IA</b><br/>[Sistema externo]"]
+flowchart LR
+    user(["Usuários<br/>[Pessoa]"])
 
-    subgraph plataforma["Plataforma de Formação Inteligente — docker compose"]
-        gateway["<b>API Gateway</b><br/>[Nginx 1.27]<br/>porta 8080 — entrada única<br/>roteia por caminho, limita o RAG"]
-        core["<b>Core</b><br/>[Java 21, Spring Boot 3.5, Spring Modulith]<br/>regras de negócio, front-end estático,<br/>RAG, agentes, outbox"]
-        mlapi["<b>ml-service</b><br/>[Python 3.12, FastAPI, scikit-learn]<br/>POST /classificacoes<br/>hot reload do modelo"]
-        mlworker["<b>ml-worker</b><br/>[Python 3.12, pika]<br/>treina e versiona o modelo"]
-        rageval["<b>rag-evaluation</b><br/>[Python 3.12, RAGAS]<br/>avalia a qualidade do RAG"]
-        modelos[("<b>Repositório de modelos</b><br/>[Volume ml_modelos]<br/>v1, v2, ... + LATEST")]
-        rabbit[["<b>RabbitMQ 3.13</b><br/>[Broker de mensagens]<br/>filas duráveis + DLQ"]]
-        db[("<b>PostgreSQL 16 + pgvector</b><br/>[Banco de dados]<br/>dados de negócio + vetores do RAG")]
-        pgadmin["<b>pgAdmin 4</b><br/>[Administração do banco]"]
+    subgraph plataforma["docker compose up --build"]
+        gw["Gateway<br/>[Nginx]<br/>porta única :8080"]
+        core["Core<br/>[Java 21, Spring Boot]<br/>monólito modular"]
+        ml["ml-service<br/>[Python, FastAPI]<br/>classifica nível"]
+        worker["ml-worker<br/>[Python]<br/>treina o modelo"]
+        rag["rag-evaluation<br/>[Python, RAGAS]<br/>avalia o RAG"]
+        mq[["RabbitMQ<br/>[Fila]"]]
+        db[("PostgreSQL + pgvector<br/>[Banco]")]
     end
 
-    colab -- "HTTP :8080" --> gateway
-    rh -- "HTTP :8080" --> gateway
-    agente -- "/ferramentas/** [HTTP + Bearer]" --> gateway
-    gateway -- "/, /api/**, /ferramentas/**<br/>[HTTP]" --> core
-    gateway -- "/ml/**<br/>[HTTP]" --> mlapi
-    core -- "POST /classificacoes<br/>[REST, timeout 1,5 s, circuit breaker]" --> mlapi
-    core -- "JPA / JDBC + pgvector" --> db
-    core -- "publica e consome<br/>[AMQP, outbox]" --> rabbit
-    core -- "chat + embeddings<br/>[HTTPS]" --> gemini
-    rabbit -- "treinamento.solicitado" --> mlworker
-    mlworker -- "treinamento.status" --> rabbit
-    mlworker -- "grava versão nova" --> modelos
-    mlapi -- "lê LATEST e carrega" --> modelos
-    rabbit -- "avaliacao.solicitada" --> rageval
-    rageval -- "avaliacao.status" --> rabbit
-    rageval -- "juiz RAGAS<br/>[HTTPS]" --> gemini
-    rabbit -- "tarefa.agente" --> agente
-    pgadmin -- "PostgreSQL" --> db
+    gemini["Google Gemini<br/>[Sistema externo]"]
 
-    classDef pessoa fill:#08427b,stroke:#052e56,color:#fff
-    classDef container fill:#438dd5,stroke:#2e6295,color:#fff
-    classDef externo fill:#999999,stroke:#6b6b6b,color:#fff
-    class colab,rh pessoa
-    class gateway,core,mlapi,mlworker,rageval,modelos,rabbit,db,pgadmin container
-    class gemini,agente externo
+    user -- "HTTP" --> gw
+    gw -- "/api, front [HTTP]" --> core
+    gw -- "/ml [HTTP]" --> ml
+    core -- "lê e grava [JDBC]" --> db
+    core -- "publica treinamento, avaliação, tarefas [AMQP]" --> mq
+    mq -- "entrega status [AMQP]" --> core
+    mq -- "entrega treinamento [AMQP]" --> worker
+    mq -- "entrega avaliação [AMQP]" --> rag
+    core -- "recomendação [HTTPS]" --> gemini
+    rag -- "juiz das métricas [HTTPS]" --> gemini
+
+    classDef c fill:#438dd5,color:#fff
+    classDef ext fill:#999,color:#fff
+    class gw,core,ml,worker,rag,mq,db c
+    class gemini ext
+    style user fill:#08427b,color:#fff
 ```
 
-| Contêiner | Tecnologia | Responsabilidade |
-|---|---|---|
-| **gateway** | Nginx 1.27 ([gateway/nginx.conf](gateway/nginx.conf)) | Porta única de entrada (8080). Manda `/ml/**` para o ml-service e o resto para o core. Limita `/api/recomendacoes` a 5 req/s por cliente, para proteger a cota do Gemini. O core não publica porta: só é alcançado pelo gateway |
-| **core** | Java 21, Spring Boot 3.5, Spring Modulith, Spring AI, Resilience4j | Monólito modular com as regras de negócio. Também serve o front-end estático (`src/main/resources/static`), faz o RAG (pgvector + Gemini), controla consentimento e auditoria dos agentes e publica mensagens pelo *transactional outbox* |
-| **ml-service** | Python 3.12, FastAPI, scikit-learn ([ml-service/](ml-service/)) | `POST /classificacoes`: devolve nível, confiança e versão do modelo. Troca de modelo sem reiniciar (hot reload pelo arquivo `LATEST`) |
-| **ml-worker** | Mesma imagem do ml-service, `python -m app.worker` | Consome `treinamento.solicitado`, treina, salva a nova versão e publica `treinamento.status`. É idempotente, faz 3 novas tentativas com backoff e manda para a DLQ depois disso. Aceita `--scale` |
-| **rag-evaluation** | Python 3.12, RAGAS ([rag-evaluation/](rag-evaluation/)) | Consome `avaliacao.solicitada`, calcula as métricas do RAG (faithfulness, answer relevancy...) com o Gemini como juiz e publica `avaliacao.status` |
-| **RabbitMQ** | RabbitMQ 3.13 com painel de administração | Filas duráveis, *ack* manual e Dead Letter Queue em todas as filas |
-| **PostgreSQL** | PostgreSQL 16 com a extensão pgvector | Tabelas de negócio e, no schema `rag`, a tabela de vetores do RAG (índice HNSW, distância cosseno) |
-| **pgAdmin** | pgAdmin 4 | Inspeção do banco em desenvolvimento |
-
-Volumes: `postgres_data`, `rabbitmq_data`, `pgadmin_data`, `ml_modelos` (repositório de modelos, compartilhado entre ml-service e ml-worker) e `rag_avaliacoes` (resultados do RAGAS).
+**Legenda:** azul = contêiner nosso · cinza = sistema externo · moldura = o que o `docker compose` sobe
 
 ---
 
 ## 4. C4 — Nível 3: Componentes
 
-### 4.1 Core (módulos do Spring Modulith)
-
-Cada módulo é um pacote em `src/main/java/com/exemplo/usuario/`:
-- o pacote base é a **API pública** do módulo;
-- o subpacote `internal` é privado.
-
-O Spring Modulith verifica essas fronteiras nos testes.
-
-Nas setas do diagrama:
-- linha cheia = chamada à API pública de outro módulo;
-- linha tracejada = evento interno;
-- linha grossa = integração externa.
+Os 11 módulos do core (Spring Modulith), agrupados por área.
 
 ```mermaid
 flowchart TB
-    gateway["<b>API Gateway</b><br/>[Nginx]"]
-    mlapi["<b>ml-service</b>"]
-    rabbit[["<b>RabbitMQ</b>"]]
-    db[("<b>PostgreSQL + pgvector</b>")]
-    gemini["<b>Google Gemini</b>"]
+    gw["Gateway"]
 
-    subgraph core["Core — monólito modular"]
-        shared["<b>shared</b><br/>Segurança (HTTP Basic), Swagger,<br/>erros globais, <b>Outbox</b>"]
-        usuario["<b>usuario</b><br/>Cadastro de usuários"]
-        curso["<b>curso</b><br/>Catálogo de cursos"]
-        matricula["<b>matricula</b><br/>Matrícula e conclusão"]
-        assinatura["<b>assinatura</b><br/>Plano e créditos"]
-        mensalidade["<b>mensalidade</b><br/>Status da mensalidade"]
-        documento["<b>documento</b><br/>Documentos institucionais<br/>(ementas, trilhas, políticas)"]
-        recomendacao["<b>recomendacao</b><br/>RAG: indexação, busca,<br/>geração e avaliação"]
-        classificacao["<b>classificacao</b><br/>Cliente do ML com timeout,<br/>circuit breaker e fallback"]
-        treinamento["<b>treinamento</b><br/>Solicitação 202 + status<br/>do treino do modelo"]
-        agente["<b>agente</b><br/>Consentimento, token por tarefa,<br/>ferramentas e auditoria"]
+    subgraph core["Core — monólito modular [Spring Modulith]"]
+        negocio["Negócio<br/>usuario, curso, matricula,<br/>assinatura, mensalidade"]
+        doc["documento<br/>documentos institucionais"]
+        reco["recomendacao<br/>RAG + avaliação"]
+        integra["Integração<br/>classificacao, treinamento, agente"]
+        shared["shared<br/>segurança, erros, outbox"]
     end
 
-    gateway --> shared
-    matricula -- "UsuarioApi" --> usuario
-    matricula -- "CursoService" --> curso
-    matricula -- "AssinaturaService" --> assinatura
-    usuario -- "AssinaturaService" --> assinatura
-    mensalidade -- "UsuarioApi" --> usuario
-    mensalidade -. "UsuarioCriadoEvent" .-> usuario
-    documento -- "CursoService" --> curso
-    recomendacao -- "CursoService, DocumentoService" --> documento
-    recomendacao -. "CursoCriadoEvent" .-> curso
-    recomendacao -. "DocumentoPublicadoEvent" .-> documento
-    treinamento -- "Outbox" --> shared
-    agente -- "Outbox" --> shared
-    recomendacao -- "Outbox" --> shared
+    mq[["RabbitMQ"]]
+    db[("PostgreSQL + pgvector")]
+    gemini["Google Gemini"]
 
-    classificacao == "POST /classificacoes" ==> mlapi
-    shared == "OutboxPublisher [AMQP]" ==> rabbit
-    rabbit == "treinamento.status" ==> treinamento
-    rabbit == "avaliacao.status" ==> recomendacao
-    recomendacao == "chat + embeddings" ==> gemini
-    core == "JPA + pgvector" ==> db
+    gw -- "HTTP" --> negocio
+    gw -- "HTTP" --> reco
+    reco -- "indexa cursos [evento interno]" --> negocio
+    reco -- "indexa documentos [evento interno]" --> doc
+    reco -- "gera recomendação [HTTPS]" --> gemini
+    negocio & doc & reco & integra --> shared
+    shared -- "outbox publica [AMQP]" --> mq
+    shared -- "JDBC" --> db
 
-    classDef modulo fill:#85bbf0,stroke:#5d82a8,color:#000
-    classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
-    class shared,usuario,curso,matricula,assinatura,mensalidade,documento,recomendacao,classificacao,treinamento,agente modulo
-    class gateway,mlapi,rabbit,db,gemini externo
+    classDef m fill:#85bbf0,color:#000
+    classDef ext fill:#999,color:#fff
+    class negocio,doc,reco,integra,shared m
+    class gw,mq,db,gemini ext
 ```
 
-| Módulo | Responsabilidade | Endpoints principais |
-|---|---|---|
-| `shared` | Segurança, OpenAPI, tratamento global de erros e **Outbox** (`Outbox.registrar` dentro da transação; o `OutboxPublisher` publica depois do commit, com *publisher confirm*). Não depende de ninguém | `/home` |
-| `usuario` | Cadastro de usuários. Publica `UsuarioCriadoEvent` | `GET/POST /api/usuarios` |
-| `curso` | Catálogo de cursos. Publica `CursoCriadoEvent` | `GET/POST /api/cursos` |
-| `matricula` | Matrícula, conclusão e nota | `/api/matriculas/**` |
-| `assinatura` / `mensalidade` | Plano, créditos e situação da mensalidade | `PUT /api/usuarios/{id}/mensalidade` |
-| `documento` | Documentos institucionais que o RAG consulta. Publica `DocumentoPublicadoEvent` | `GET/POST/PUT /api/documentos` |
-| `recomendacao` | Indexa cursos e documentos no pgvector (quando chegam os eventos), busca os trechos relevantes, gera a recomendação com o Gemini, valida a resposta e guarda o *trace* sem dados pessoais. Pede a avaliação RAGAS pela fila. Sem `LLM_API_KEY`, responde 503 (`RagDesligadoController`) | `POST /api/recomendacoes`, `/api/recomendacoes/traces`, `/api/recomendacoes/avaliacoes` |
-| `classificacao` | `ClassificacaoClient`, a API pública usada pela avaliação. Chama o ml-service com timeout de 1,5 s e circuit breaker. Quando o ML falha, devolve `disponivel=false` em vez de lançar erro. Quando o ML responde 400, lança `ClassificacaoRecusadaException` | — (uso interno) |
-| `treinamento` | Grava a solicitação, responde **202** e publica `treinamento.solicitado` pelo outbox. Consome `treinamento.status` de forma idempotente, ignorando status atrasado | `POST /api/treinamentos`, `GET /api/treinamentos/{id}` |
-| `agente` | Consentimento do colaborador. Cria a tarefa e gera um JWT por tarefa, só com os escopos consentidos (válido por 2 h). Ferramentas para o agente, onde toda chamada confere escopo e consentimento e vai para a auditoria | `/api/consentimentos`, `POST /api/agentes/tarefas`, `GET /api/agentes/auditoria`, `POST /ferramentas/colaboradores/{id}/lembretes` |
-
-> Os módulos `colaborador` e `avaliacao` (cadastro do colaborador e avaliação de competências, pessoa 1) ainda não estão na `main`. Quando entrarem, a `avaliacao` vai usar o `ClassificacaoClient` acima.
-
-### 4.2 ml-service
-
-```mermaid
-flowchart TB
-    core["<b>Core</b><br/>(ClassificacaoClient)"]
-    gateway["<b>API Gateway</b>"]
-    rabbit[["<b>RabbitMQ</b>"]]
-    modelos[("<b>Volume ml_modelos</b>")]
-
-    subgraph api["ml-service (API)"]
-        endpoint["<b>main.py</b><br/>[FastAPI]<br/>POST /classificacoes, GET /health<br/>erro 400 / 503 do contrato"]
-        carregador["<b>CarregadorModelo</b><br/>[inferencia.py]<br/>hot reload pelo LATEST"]
-        features["<b>features.py</b><br/>estatísticas das notas<br/>(não usa o colaboradorId)"]
-    end
-
-    subgraph worker["ml-worker"]
-        rabbitpy["<b>rabbit.py</b><br/>[pika]<br/>prefetch 1, ack manual,<br/>publisher confirms"]
-        processador["<b>ProcessadorTreinamento</b><br/>idempotência, novas tentativas, DLQ"]
-        processados[("<b>RegistroProcessados</b><br/>[SQLite]<br/>ids já processados")]
-        treino["<b>treino.py</b><br/>StandardScaler + LogisticRegression"]
-    end
-
-    repo["<b>RepositorioModelos</b><br/>[repositorio.py]<br/>versões v1, v2... + troca atômica do LATEST"]
-
-    core -- "REST" --> endpoint
-    gateway -- "/ml/**" --> endpoint
-    endpoint --> carregador
-    endpoint --> features
-    carregador --> repo
-    rabbit -- "treinamento.solicitado" --> rabbitpy
-    rabbitpy --> processador
-    processador --> processados
-    processador --> treino
-    treino --> repo
-    processador -- "treinamento.status<br/>ou retry.N" --> rabbit
-    repo --> modelos
-
-    classDef comp fill:#85bbf0,stroke:#5d82a8,color:#000
-    classDef externo fill:#438dd5,stroke:#2e6295,color:#fff
-    class endpoint,carregador,features,rabbitpy,processador,processados,treino,repo comp
-    class core,gateway,rabbit,modelos externo
-```
-
-Mais detalhes, incluindo a topologia das filas e o teste de carga, estão em [ml-service/README.md](ml-service/README.md).
-
-### 4.3 rag-evaluation
-
-| Componente | Responsabilidade |
-|---|---|
-| `worker/rabbit.py` e `worker/processador.py` | Consome `avaliacao.solicitada`. É idempotente e, em caso de 429, 5xx ou timeout do Gemini, faz até 3 novas tentativas com backoff de 30, 60 e 120 s. Depois disso, manda para a DLQ |
-| `app.py` | Calcula as métricas RAGAS. `faithfulness` e `answer_relevancy` rodam sempre; `context_precision` e `context_recall` só rodam quando há resposta de referência |
-| Volume `rag_avaliacoes` | Guarda os resultados das avaliações |
-
-Ele usa como juiz um modelo diferente do que gera as respostas (`RAGAS_JUDGE_MODEL`), para o Gemini não julgar a si mesmo.
+**Legenda:** azul-claro = componente (módulo) · cinza = fora do core
 
 ---
 
 ## 5. C4 — Nível 4: Código
 
-### 5.1 Classificação de nível (core → ml-service)
+Recomendação por RAG.
 
 ```mermaid
 classDiagram
     direction LR
-    class ClassificacaoClient {
-        <<interface>>
-        +classificar(colaboradorId, respostas) ResultadoClassificacao
+    class RecomendacaoRestController {
+        +recomendar(pedido)
     }
-    class MlClassificacaoHttpClient {
-        -RestClient http
-        -CircuitBreaker circuitBreaker
-        +classificar(colaboradorId, respostas) ResultadoClassificacao
-        -chamarMl() ResultadoClassificacao
-        -fallback(motivo) ResultadoClassificacao
+    class RecomendacaoService {
+        +recomendar(pedido)
+        -gerar(pedido, contexto)
     }
-    class ResultadoClassificacao {
+    class BuscaRag {
+        buscar(consulta) ContextoRag
+    }
+    class ContextoRag {
         <<record>>
-        +boolean disponivel
-        +String nivel
-        +Double confianca
-        +String modeloVersao
-        +String motivo
+        cursos
+        documentos
     }
-    class RespostaAvaliacao {
-        <<record>>
-        +String competencia
-        +int valor
+    class PromptRecomendacao {
+        consulta(pedido)
+        mensagem(pedido, contexto)
     }
-    class ClassificacaoRecusadaException
-    class CarregadorModelo {
-        <<ml-service>>
-        +atualizar()
-        +obter() tuple~modelo, versao~
-        +versao_em_uso() str
+    class ValidadorRecomendacao {
+        validar(sugestoes, contexto)
     }
-    class RepositorioModelos {
-        <<ml-service>>
-        +salvar(modelo, metadados) str
-        +carregar(versao) tuple
-        +versao_atual() str
+    class TraceRecomendacao {
+        de(pedido, contextos, resposta) RagTrace
     }
-    ClassificacaoClient <|.. MlClassificacaoHttpClient
-    MlClassificacaoHttpClient ..> RespostaAvaliacao
-    MlClassificacaoHttpClient ..> ResultadoClassificacao
-    MlClassificacaoHttpClient ..> ClassificacaoRecusadaException : ML respondeu 400
-    MlClassificacaoHttpClient ..> CarregadorModelo : POST /classificacoes
-    CarregadorModelo --> RepositorioModelos
+    class ChatClient {
+        <<Spring AI → Gemini>>
+    }
+    class VectorStore {
+        <<pgvector>>
+    }
+
+    RecomendacaoRestController --> RecomendacaoService
+    RecomendacaoService --> BuscaRag : 1. recupera
+    BuscaRag --> VectorStore
+    BuscaRag ..> ContextoRag
+    RecomendacaoService --> PromptRecomendacao : 2. monta prompt
+    RecomendacaoService --> ChatClient : 3. gera
+    RecomendacaoService --> ValidadorRecomendacao : 4. só cursos recuperados
+    RecomendacaoService --> TraceRecomendacao : 5. grava evidência
 ```
 
-### 5.2 Treinamento assíncrono do modelo (core → RabbitMQ → ml-worker)
-
-```mermaid
-classDiagram
-    direction LR
-    class SolicitacaoTreinamentoService {
-        +solicitar(datasetRef) SolicitacaoTreinamentoResponseDTO
-        +buscar(id) SolicitacaoTreinamentoResponseDTO
-    }
-    class Outbox {
-        +registrar(id, fila, mensagem)
-    }
-    class OutboxPublisher {
-        +enviarPendentes()
-    }
-    class TreinamentoStatusListener {
-        +receber(mensagem)
-    }
-    class StatusTreinamento {
-        <<enum>>
-        PENDENTE
-        EM_EXECUCAO
-        CONCLUIDO
-        FALHOU
-        +podeIrPara(novo) boolean
-    }
-    class ProcessadorTreinamento {
-        <<ml-worker>>
-        +processar(corpo, tentativa) Acao
-    }
-    class RegistroProcessados {
-        <<ml-worker>>
-        +ja_processado(id) bool
-        +marcar(id, resultado)
-    }
-    class PublicadorRabbit {
-        <<ml-worker>>
-        +publicar_status(mensagem)
-        +reenfileirar(corpo, tentativa)
-    }
-    class RepositorioModelos {
-        <<ml-worker>>
-        +salvar(modelo, metadados) str
-    }
-    SolicitacaoTreinamentoService --> Outbox : mesma transação
-    OutboxPublisher ..> ProcessadorTreinamento : treinamento.solicitado
-    ProcessadorTreinamento --> RegistroProcessados : idempotência
-    ProcessadorTreinamento --> RepositorioModelos : nova versão
-    ProcessadorTreinamento --> PublicadorRabbit
-    PublicadorRabbit ..> TreinamentoStatusListener : treinamento.status
-    TreinamentoStatusListener --> StatusTreinamento : ignora status atrasado
-```
+**Fluxo:** busca os cursos e documentos no pgvector (R), o Gemini escolhe entre eles (G) e o validador descarta qualquer curso que não veio da busca. O trace fica gravado para a avaliação RAGAS.
 
 ---
 
