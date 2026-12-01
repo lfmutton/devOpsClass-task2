@@ -2,22 +2,30 @@ package com.exemplo.usuario.recomendacao.internal.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.exemplo.usuario.recomendacao.internal.client.AvaliacaoRagClient;
-import com.exemplo.usuario.recomendacao.internal.client.JobAvaliacao;
-import com.exemplo.usuario.recomendacao.internal.client.PedidoAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.domain.AvaliacaoRag;
 import com.exemplo.usuario.recomendacao.internal.domain.RagTrace;
-import com.exemplo.usuario.recomendacao.internal.dto.RagTraceDTO;
+import com.exemplo.usuario.recomendacao.internal.domain.StatusAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRagDTO;
+import com.exemplo.usuario.recomendacao.internal.mensageria.AvaliacaoSolicitadaMensagem;
+import com.exemplo.usuario.recomendacao.internal.mensageria.FilasAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.repository.AvaliacaoRagRepository;
 import com.exemplo.usuario.recomendacao.internal.repository.RagTraceRepository;
 import com.exemplo.usuario.shared.RecursoNaoEncontradoException;
+import com.exemplo.usuario.shared.outbox.Outbox;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -29,72 +37,87 @@ class AvaliacaoRagServiceTest {
     private RagTraceRepository traces;
 
     @Mock
-    private AvaliacaoRagClient client;
+    private AvaliacaoRagRepository avaliacoes;
+
+    @Mock
+    private Outbox outbox;
 
     private AvaliacaoRagService service;
 
-    private final JobAvaliacao rodando =
-            new JobAvaliacao("job-1", "running", null, null, null, null, null, null, null);
+    private final RagTrace trace = new RagTrace("Nivel INICIANTE. Competencias: sql",
+            List.of("Curso: SQL Basico. Conteudo: SELECT"), "Curso: SQL Basico. Motivo: cobre SELECT");
 
     @BeforeEach
     void setUp() {
-        service = new AvaliacaoRagService(traces, client);
+        service = new AvaliacaoRagService(traces, avaliacoes, outbox);
+        ReflectionTestUtils.setField(trace, "id", 7L);
     }
 
-    // o id e gerado pelo banco; no teste unitario colocamos na mao
-    private RagTrace trace(Long id) {
-        RagTrace trace = new RagTrace("Nivel: INICIANTE. Competencias: sql",
-                List.of("Curso: SQL Basico"), "Curso: SQL Basico. Motivo: base de sql");
-        ReflectionTestUtils.setField(trace, "id", id);
-        return trace;
+    private void salvarDevolveOMesmo() {
+        when(avaliacoes.save(any(AvaliacaoRag.class))).thenAnswer(i -> i.getArgument(0));
     }
 
     @Test
-    void avaliarMandaOTraceDoBanco() {
-        when(traces.findById(7L)).thenReturn(Optional.of(trace(7L)));
-        PedidoAvaliacao esperado = new PedidoAvaliacao(7L, "Nivel: INICIANTE. Competencias: sql",
-                "Curso: SQL Basico. Motivo: base de sql", List.of("Curso: SQL Basico"), "");
-        when(client.avaliar(esperado)).thenReturn(rodando);
+    void avaliarGravaPendenteEPublicaPeloOutboxNaFilaCerta() {
+        when(traces.findById(7L)).thenReturn(Optional.of(trace));
+        salvarDevolveOMesmo();
 
-        assertThat(service.avaliar(7L, null)).isEqualTo(rodando);
+        AvaliacaoRagDTO dto = service.avaliar(7L, "  SQL Basico cobre sql  ");
+
+        ArgumentCaptor<AvaliacaoSolicitadaMensagem> mensagem = ArgumentCaptor.forClass(AvaliacaoSolicitadaMensagem.class);
+        ArgumentCaptor<UUID> idMensagem = ArgumentCaptor.forClass(UUID.class);
+        verify(outbox).registrar(idMensagem.capture(), eq(FilasAvaliacao.SOLICITADA), mensagem.capture());
+        AvaliacaoSolicitadaMensagem m = mensagem.getValue();
+        assertThat(idMensagem.getValue()).isEqualTo(m.id());
+        assertThat(m.avaliacaoId().toString()).isEqualTo(dto.id());
+        assertThat(m.traceId()).isEqualTo(7L);
+        assertThat(m.pergunta()).isEqualTo("Nivel INICIANTE. Competencias: sql");
+        assertThat(m.contextos()).containsExactly("Curso: SQL Basico. Conteudo: SELECT");
+        assertThat(m.referencia()).isEqualTo("SQL Basico cobre sql");
+        assertThat(dto.status()).isEqualTo(StatusAvaliacao.PENDENTE);
+        assertThat(dto.comReferencia()).isTrue();
     }
 
     @Test
-    void avaliarMandaAReferenciaSemEspacosNasPontas() {
-        when(traces.findById(7L)).thenReturn(Optional.of(trace(7L)));
+    void semReferenciaMandaTextoVazio() {
+        when(traces.findById(7L)).thenReturn(Optional.of(trace));
+        salvarDevolveOMesmo();
 
-        service.avaliar(7L, "  SQL Basico  ");
+        AvaliacaoRagDTO dto = service.avaliar(7L, null);
 
-        verify(client).avaliar(new PedidoAvaliacao(7L, "Nivel: INICIANTE. Competencias: sql",
-                "Curso: SQL Basico. Motivo: base de sql", List.of("Curso: SQL Basico"), "SQL Basico"));
+        ArgumentCaptor<AvaliacaoSolicitadaMensagem> mensagem = ArgumentCaptor.forClass(AvaliacaoSolicitadaMensagem.class);
+        verify(outbox).registrar(any(), eq(FilasAvaliacao.SOLICITADA), mensagem.capture());
+        assertThat(mensagem.getValue().referencia()).isEmpty();
+        assertThat(dto.comReferencia()).isFalse();
     }
 
     @Test
-    void traceInexistenteNaoChamaOServico() {
+    void traceInexistenteNaoGravaNemPublica() {
         when(traces.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.avaliar(99L, null))
-                .isInstanceOf(RecursoNaoEncontradoException.class)
-                .hasMessage("Trace nao encontrado");
-        verifyNoInteractions(client);
+        assertThatThrownBy(() -> service.avaliar(99L, null)).isInstanceOf(RecursoNaoEncontradoException.class);
+        verifyNoInteractions(avaliacoes, outbox);
     }
 
     @Test
-    void listarTracesConverteParaDTO() {
-        when(traces.findTop20ByOrderByIdDesc()).thenReturn(List.of(trace(2L), trace(1L)));
+    void resultadoLeDoBanco() {
+        UUID id = UUID.randomUUID();
+        when(avaliacoes.findById(id)).thenReturn(Optional.of(new AvaliacaoRag(id, 7L, "", Instant.now())));
 
-        List<RagTraceDTO> lista = service.listarTraces();
-
-        assertThat(lista).extracting(RagTraceDTO::id).containsExactly(2L, 1L);
-        assertThat(lista.get(0).contextos()).containsExactly("Curso: SQL Basico");
+        assertThat(service.resultado(id.toString()).id()).isEqualTo(id.toString());
     }
 
     @Test
-    void resultadoEListaVemDoServicoDeAvaliacao() {
-        when(client.buscar("job-1")).thenReturn(rodando);
-        when(client.listar()).thenReturn(List.of(rodando));
+    void idQueNaoEUuidViraNaoEncontrado() {
+        assertThatThrownBy(() -> service.resultado("nao-e-uuid")).isInstanceOf(RecursoNaoEncontradoException.class);
+        verifyNoInteractions(avaliacoes);
+    }
 
-        assertThat(service.resultado("job-1")).isEqualTo(rodando);
-        assertThat(service.listarAvaliacoes()).containsExactly(rodando);
+    @Test
+    void listaAsAvaliacoesMaisNovas() {
+        when(avaliacoes.findTop50ByOrderBySolicitadaEmDesc())
+                .thenReturn(List.of(new AvaliacaoRag(UUID.randomUUID(), 7L, "", Instant.now())));
+
+        assertThat(service.listarAvaliacoes()).extracting(AvaliacaoRagDTO::traceId).containsExactly(7L);
     }
 }

@@ -3,7 +3,8 @@ package com.exemplo.usuario.recomendacao.internal.controller;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-import com.exemplo.usuario.recomendacao.internal.client.JobAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.domain.StatusAvaliacao;
+import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRagDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.AvaliacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RagTraceDTO;
 import com.exemplo.usuario.recomendacao.internal.service.AvaliacaoRagService;
@@ -23,8 +24,8 @@ class AvaliacaoRagRestControllerTest {
 
     private AvaliacaoRagRestController controller;
 
-    private final JobAvaliacao rodando =
-            new JobAvaliacao("job-1", "running", 7L, null, null, null, null, null, null);
+    private final AvaliacaoRagDTO rodando = new AvaliacaoRagDTO(
+            "job-1", 7L, StatusAvaliacao.PENDENTE, false, null, null, Instant.now(), Instant.now());
 
     @BeforeEach
     void setUp() {
