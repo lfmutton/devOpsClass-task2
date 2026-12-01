@@ -1,5 +1,7 @@
 import json
 
+from fastapi.testclient import TestClient
+
 import app
 
 
@@ -106,3 +108,20 @@ def test_salvar_nao_deixa_arquivo_temporario(client, trace, store):
 
     assert list(store.glob("*.tmp")) == []
     assert len(list(store.glob("*.json"))) == 1
+
+
+def test_na_subida_job_running_de_antes_do_restart_vira_failed(store):
+    # o container caiu no meio da avaliacao: sem isso o job ficaria "running" para sempre
+    preso = {"id": "11111111-1111-4111-8111-111111111111", "status": "running", "created_at": "2026-11-30T22:40:49"}
+    pronto = {"id": "22222222-2222-4222-8222-222222222222", "status": "completed", "created_at": "2026-11-30T22:41:00",
+              "scores": {"faithfulness": 1.0}}
+    for job in (preso, pronto):
+        (store / f"{job['id']}.json").write_text(json.dumps(job), encoding="utf-8")
+
+    with TestClient(app.app) as cliente:  # o "with" roda a subida (lifespan)
+        jobs = {j["id"]: j for j in cliente.get("/experiments").json()}
+
+    assert jobs[preso["id"]]["status"] == "failed"
+    assert "reiniciou" in jobs[preso["id"]]["error"]
+    assert "finished_at" in jobs[preso["id"]]
+    assert jobs[pronto["id"]] == pronto

@@ -12,6 +12,7 @@ import math
 import os
 import threading
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List
@@ -31,7 +32,25 @@ STORE = Path(os.getenv("DATA_DIR", str(Path(__file__).resolve().parent / "data")
 STORE.mkdir(parents=True, exist_ok=True)
 lock = threading.Lock()
 
-app = FastAPI(title="Plataforma de Formacao - Avaliacao RAGAS", version="1.0")
+
+def marcar_interrompidos():
+    """Na subida nenhuma thread esta rodando: job ainda "running" e sobra de um restart
+    (o container caiu no meio da avaliacao). Sem isso ele ficaria "running" para sempre."""
+    for caminho in STORE.glob("*.json"):
+        job = json.loads(caminho.read_text(encoding="utf-8"))
+        if job.get("status") == "running":
+            job.update(status="failed", error="Interrompida: o servico reiniciou durante a avaliacao",
+                       finished_at=agora())
+            salvar(job)
+
+
+@asynccontextmanager
+async def ciclo_de_vida(_app):
+    marcar_interrompidos()
+    yield
+
+
+app = FastAPI(title="Plataforma de Formacao - Avaliacao RAGAS", version="1.0", lifespan=ciclo_de_vida)
 
 
 class EvaluateRequest(BaseModel):
