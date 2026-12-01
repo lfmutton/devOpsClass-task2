@@ -76,20 +76,20 @@ class CoreFalso:
 
 def test_ragas_tenta_de_novo_quando_o_juiz_falha(monkeypatch):
     monkeypatch.setattr(av.time, "sleep", lambda s: None)
-    core = CoreFalso({"status": "failed", "erro": "TimeoutError: "},
-                     {"status": "completed", "notas": {"faithfulness": 1.0}})
+    core = CoreFalso({"status": "FALHOU", "erro": "TimeoutError: "},
+                     {"status": "CONCLUIDA", "notas": {"faithfulness": 1.0}})
 
     r = av.ragas_com_nova_tentativa(core, 7, pausa_ragas=0)
 
     assert core.chamadas == 2
-    assert r["ragas_status"] == "completed"
+    assert r["ragas_status"] == "CONCLUIDA"
     assert r["notas"] == {"faithfulness": 1.0}
 
 
 def test_falha_do_ragas_aparece_com_o_motivo_e_conta_no_resumo(monkeypatch):
     monkeypatch.setattr(av.time, "sleep", lambda s: None)
-    core = CoreFalso({"status": "failed", "erro": "ResourceExhausted: 429"},
-                     {"status": "failed", "erro": "ResourceExhausted: 429"})
+    core = CoreFalso({"status": "FALHOU", "erro": "ResourceExhausted: 429"},
+                     {"status": "FALHOU", "erro": "ResourceExhausted: 429"})
     r = {"nivel": "INICIANTE", "competencias": ["sql"], "recomendados": ["SQL Basico"],
          "acerto_1": True, "acerto_qualquer": True, "recall_busca": 1.0,
          **av.ragas_com_nova_tentativa(core, 7, pausa_ragas=0)}

@@ -62,7 +62,7 @@ def resumo(resultados):
         "recall_busca": media([r["recall_busca"] for r in resultados]),
         "faithfulness": media([r.get("notas", {}).get("faithfulness") for r in resultados]),
         "answer_relevancy": media([r.get("notas", {}).get("answer_relevancy") for r in resultados]),
-        "ragas_falhas": sum(1 for r in resultados if r.get("ragas_status") not in (None, "completed")),
+        "ragas_falhas": sum(1 for r in resultados if r.get("ragas_status") not in (None, "CONCLUIDA")),
     }
 
 
@@ -94,10 +94,10 @@ class Core:
         traces = self.chamar("GET", "/api/recomendacoes/traces")
         return next((t for t in traces if t["pergunta"] == pergunta), None)
 
-    def avaliar_ragas(self, trace_id, limite_s=180):
+    def avaliar_ragas(self, trace_id, limite_s=600):  # fila + retries de 30 s, 60 s e 120 s
         job = self.chamar("POST", f"/api/recomendacoes/traces/{trace_id}/avaliacao")
         fim = time.time() + limite_s
-        while job["status"] == "running" and time.time() < fim:
+        while job["status"] in ("PENDENTE", "EM_EXECUCAO") and time.time() < fim:
             time.sleep(3)
             job = self.chamar("GET", f"/api/recomendacoes/avaliacoes/{job['id']}")
         return job
@@ -124,7 +124,7 @@ def ragas_com_nova_tentativa(core, trace_id, pausa_ragas, tentativas=2):
     for _ in range(tentativas):
         time.sleep(pausa_ragas)  # limite por minuto do plano gratuito
         job = core.avaliar_ragas(trace_id)
-        if job.get("status") == "completed":
+        if job.get("status") == "CONCLUIDA":
             break
     return {"notas": job.get("notas") or {}, "ragas_status": job.get("status"), "ragas_erro": job.get("erro")}
 
@@ -138,7 +138,7 @@ def linha(r):
 def ragas(r):
     if "ragas_status" not in r:
         return ""
-    if r["ragas_status"] != "completed":
+    if r["ragas_status"] != "CONCLUIDA":
         return f" | RAGAS falhou: {(r.get('ragas_erro') or r['ragas_status'])[:60]}"
     notas = r["notas"]
     return f" | faith={notas.get('faithfulness')} relev={notas.get('answer_relevancy')}"
@@ -151,7 +151,7 @@ def main():
     args.add_argument("--pedidos", default=str(RAIZ / "seed" / "avaliacao-rag.json"))
     args.add_argument("--ragas", action="store_true", help="tambem roda o RAGAS em cada trace (gasta cota)")
     args.add_argument("--pausa", type=float, default=6, help="segundos entre pedidos")
-    args.add_argument("--pausa-ragas", type=float, default=30, help="segundos antes de cada avaliacao RAGAS")
+    args.add_argument("--pausa-ragas", type=float, default=0, help="segundos antes de cada avaliacao RAGAS (a fila ja controla o ritmo)")
     args.add_argument("--saida", default=str(RAIZ / "seed" / "resultados"))
     opcoes = args.parse_args()
 

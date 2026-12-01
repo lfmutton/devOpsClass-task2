@@ -42,8 +42,8 @@ function barraNota(rotulo, valor) {
 }
 
 function notasDe(job) {
-    if (job.status === "running") return document.createTextNode("calculando...");
-    if (job.status === "failed") return document.createTextNode(motivoDaFalha(job.erro));
+    if (emAndamento(job)) return document.createTextNode(job.status === "PENDENTE" ? "na fila..." : "calculando...");
+    if (job.status === "FALHOU") return document.createTextNode(motivoDaFalha(job.erro));
     const bloco = document.createElement("div");
     NOTAS.filter(([chave]) => job.notas && chave in job.notas)
         .forEach(([chave, rotulo]) => bloco.appendChild(barraNota(rotulo, job.notas[chave])));
@@ -59,11 +59,16 @@ function motivoDaFalha(erro) {
     return texto || "falhou";
 }
 
+// PENDENTE = esperando na fila avaliacao.solicitada; EM_EXECUCAO = o worker ja pegou
+function emAndamento(job) {
+    return job.status === "PENDENTE" || job.status === "EM_EXECUCAO";
+}
+
 function selo(status) {
     const span = document.createElement("span");
     // cores do tema: liberado = verde, bloqueado = vermelho, pendente = amarelo
-    span.className = "badge " + ({ completed: "liberado", failed: "bloqueado", running: "pendente" }[status] || "neutro");
-    span.textContent = { running: "calculando", completed: "concluída", failed: "falhou" }[status] || status;
+    span.className = "badge " + ({ CONCLUIDA: "liberado", FALHOU: "bloqueado", EM_EXECUCAO: "pendente", PENDENTE: "neutro" }[status] || "neutro");
+    span.textContent = { PENDENTE: "na fila", EM_EXECUCAO: "calculando", CONCLUIDA: "concluída", FALHOU: "falhou" }[status] || status;
     return span;
 }
 
@@ -100,21 +105,21 @@ function desenharAvaliacoes(jobs) {
     corpo.replaceChildren();
     jobs.forEach(job => {
         const tr = document.createElement("tr");
-        tr.append(celula("#" + job.traceId), celula(selo(job.status)), celula(notasDe(job)), celula(dataCurta(job.criadoEm)));
+        tr.append(celula("#" + job.traceId), celula(selo(job.status)), celula(notasDe(job)), celula(dataCurta(job.solicitadaEm)));
         corpo.appendChild(tr);
     });
     if (!jobs.length) corpo.appendChild(linhaVazia(4, "Nenhuma avaliação pedida ainda."));
 }
 
 function desenharResumo(jobs) {
-    const concluidas = jobs.filter(j => j.status === "completed");
+    const concluidas = jobs.filter(j => j.status === "CONCLUIDA");
     const media = chave => {
         const valores = concluidas.map(j => j.notas && j.notas[chave]).filter(v => v != null);
         return valores.length ? (valores.reduce((a, b) => a + b, 0) / valores.length).toFixed(2) : "-";
     };
     const cartoes = [
         ["Avaliações concluídas", String(concluidas.length)],
-        ["Falharam", String(jobs.filter(j => j.status === "failed").length)],
+        ["Falharam", String(jobs.filter(j => j.status === "FALHOU").length)],
         ["Fidelidade média", media("faithfulness")],
         ["Relevância média", media("answer_relevancy")]
     ];
@@ -147,7 +152,7 @@ async function carregarTudo() {
         desenharTraces(traces);
         desenharAvaliacoes(jobs);
         desenharResumo(jobs);
-        jobs.filter(j => j.status === "running").forEach(j => acompanhar(j.id));
+        jobs.filter(emAndamento).forEach(j => acompanhar(j.id));
     } catch (erro) {
         mostrarMensagem(erro.message, "erro");
     }
@@ -176,7 +181,7 @@ function acompanhar(jobId) {
     const consultar = async () => {
         try {
             const job = await api("/avaliacoes/" + jobId);
-            if (job.status === "running") { setTimeout(consultar, 3000); return; }
+            if (emAndamento(job)) { setTimeout(consultar, 3000); return; }
             acompanhando.delete(jobId);
             await carregarTudo();
         } catch (erro) {

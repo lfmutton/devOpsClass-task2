@@ -92,8 +92,6 @@ services:
       # Sem chave o core sobe igual e /api/recomendacoes responde 503.
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
-      # Avaliacao RAGAS (servico rag-evaluation, profile rag)
-      RAG_EVALUATION_URL: ${RAG_EVALUATION_URL:-http://rag-evaluation:8000}
       AGENTE_TOKEN_SECRET: ${AGENTE_TOKEN_SECRET:-}
     ports:
       - "${CORE_PORT:-8080}:8080"
@@ -148,34 +146,35 @@ services:
     networks:
       - plataforma
 
-  # Avaliacao offline do RAG (RAGAS, Gemini como juiz). So no profile rag: e ferramenta
-  # de avaliacao, nao precisa ficar no ar. Sem ele, so /api/recomendacoes/avaliacoes responde 503.
+  # Avaliacao offline do RAG (RAGAS, Gemini como juiz): worker da fila avaliacao.solicitada,
+  # no padrao do ml-worker. So no profile rag. Sem ele, os pedidos esperam na fila (PENDENTE).
   rag-evaluation:
     profiles: ["rag"]
     build: ./rag-evaluation
     image: plataforma-rag-evaluation
     container_name: plataforma-rag-evaluation
     restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
       LLM_API_KEY: ${LLM_API_KEY:-}
       # juiz diferente do modelo que gera as respostas (evita o Gemini julgar a si mesmo);
       # no teste o 3.1-flash-lite acertou sempre e o 3.5-flash-lite oscilou
       RAGAS_JUDGE_MODEL: ${RAGAS_JUDGE_MODEL:-gemini-3.1-flash-lite}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
-      # limites para o job nao travar em "running" (ex.: 429 de cota esgotada)
+      # limites de cada chamada ao Gemini (o job nao trava)
       RAGAS_MAX_RETRIES: ${RAGAS_MAX_RETRIES:-2}
       RAGAS_TIMEOUT_SECONDS: ${RAGAS_TIMEOUT_SECONDS:-120}
-    ports:
-      # 8001 no host porque o 8000 ja e do ml-service
-      - "${RAG_EVALUATION_PORT:-8001}:8000"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER:?faltou no .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?faltou no .env}
+      # 429/5xx/timeout do Gemini: ate 3 novas tentativas, esperando 30 s, 60 s e 120 s
+      MAX_TENTATIVAS: ${RAG_MAX_TENTATIVAS:-3}
+      BACKOFF_BASE_SEGUNDOS: ${RAG_BACKOFF_BASE_SEGUNDOS:-30}
     volumes:
       - rag_avaliacoes:/data
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
     networks:
       - plataforma
 
