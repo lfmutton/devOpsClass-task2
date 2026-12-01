@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoRequestDTO;
 import com.exemplo.usuario.recomendacao.internal.dto.RecomendacaoResponseDTO;
 import com.exemplo.usuario.recomendacao.internal.service.RespostaGemini.Sugestao;
+import com.exemplo.usuario.recomendacao.internal.domain.RagTrace;
+import com.exemplo.usuario.recomendacao.internal.repository.RagTraceRepository;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +36,9 @@ class RecomendacaoServiceTest {
     @Mock
     private ChatClient.Builder chatClientBuilder;
 
+    @Mock
+    private RagTraceRepository traces;
+
     // RETURNS_DEEP_STUBS: permite simular a cadeia prompt().system().user().call().entity()
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private ChatClient chatClient;
@@ -49,7 +54,7 @@ class RecomendacaoServiceTest {
     @BeforeEach
     void setUp() {
         when(chatClientBuilder.build()).thenReturn(chatClient);
-        service = new RecomendacaoService(vectorStore, chatClientBuilder);
+        service = new RecomendacaoService(vectorStore, chatClientBuilder, traces);
     }
 
     private void geminiResponde(RespostaGemini resposta) {
@@ -114,5 +119,27 @@ class RecomendacaoServiceTest {
 
         assertThatThrownBy(() -> service.recomendar(pedido))
                 .isInstanceOf(RagIndisponivelException.class);
+    }
+
+    @Test
+    void deveGravarOTraceDaRecomendacao() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(recuperados);
+        geminiResponde(new RespostaGemini(List.of(new Sugestao(1L, "Base de SQL"))));
+
+        service.recomendar(pedido);
+
+        ArgumentCaptor<RagTrace> trace = ArgumentCaptor.forClass(RagTrace.class);
+        verify(traces).save(trace.capture());
+        assertThat(trace.getValue().getContextos()).containsExactly("Curso: SQL Avancado");
+        assertThat(trace.getValue().getResposta()).contains("SQL Avancado").contains("Base de SQL");
+    }
+
+    @Test
+    void semCursosRecuperadosNaoGravaTrace() {
+        when(vectorStore.similaritySearch(any(SearchRequest.class))).thenReturn(List.of());
+
+        service.recomendar(pedido);
+
+        verifyNoInteractions(traces);
     }
 }
