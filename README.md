@@ -25,9 +25,11 @@ O **SmartSea** é uma plataforma de educação corporativa que:
 6. [Diagramas dinâmicos (fluxos principais)](#6-diagramas-dinâmicos-fluxos-principais)
 7. [Mensageria (RabbitMQ)](#7-mensageria-rabbitmq)
 8. [Requisitos e onde são atendidos](#8-requisitos-e-onde-são-atendidos)
-9. [Estrutura do repositório](#9-estrutura-do-repositório)
-10. [Testes](#10-testes)
-11. [Documentação complementar](#11-documentação-complementar)
+9. [Requisitos arquiteturalmente significativos (ASRs)](#9-requisitos-arquiteturalmente-significativos-asrs)
+10. [Registro de decisão (ADR)](#10-registro-de-decisão-adr)
+11. [Estrutura do repositório](#11-estrutura-do-repositório)
+12. [Testes](#12-testes)
+13. [Documentação complementar](#13-documentação-complementar)
 
 ---
 
@@ -600,7 +602,23 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 ---
 
-## 9. Estrutura do repositório
+## 9. Requisitos arquiteturalmente significativos (ASRs)
+
+| ASR | Requisito | Decisão de arquitetura | Evidência |
+|---|---|---|---|
+| **ASR-1** — Disponibilidade | RNF02: aceitar treinamento com o ML fora do ar | Treinamento assíncrono: outbox + RabbitMQ (fila durável, retry, DLQ). O core responde `202` e o `ml-worker` processa quando voltar | `TreinamentoComMlDesligadoIntegracaoTest` |
+| **ASR-2** — Desempenho | RNF01: 95% das classificações em até 2 s com 300 usuários | Classificação num serviço próprio e stateless (`ml-service`), separado do treino; o core chama com timeout e circuit breaker | Locust em [ml-service/loadtest/](ml-service/loadtest/) |
+| **ASR-3** — Segurança | RNF03: proteger dados pessoais e controlar os agentes | Agente só age por ferramentas, com token por tarefa e consentimento (revogado = 403) e auditoria; o RAG não manda dados pessoais ao LLM; só o gateway fica exposto | `AgenteIntegracaoTest` |
+
+---
+
+## 10. Registro de decisão (ADR)
+
+[**ADR-002 — Monólito modular híbrido com serviços de IA independentes**](docs/adr/ADR-002-monolito-modular-hibrido.md): por que o negócio ficou num core modular e a IA em serviços Python, e quando usar REST ou RabbitMQ. O [ADR-001](docs/adr/ADR-001-monolito-modular.md) é da etapa anterior e explica a divisão do core em módulos.
+
+---
+
+## 11. Estrutura do repositório
 
 ```
 ├── src/                   Core (Spring Boot): módulos em src/main/java/com/exemplo/usuario/
@@ -618,7 +636,7 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 ---
 
-## 10. Testes
+## 12. Testes
 
 | Parte | Comando | O que cobre |
 |---|---|---|
@@ -629,9 +647,10 @@ Contratos REST: [contracts/ml-api.yaml](contracts/ml-api.yaml) (ML) e [contracts
 
 ---
 
-## 11. Documentação complementar
+## 13. Documentação complementar
 
 - [ml-service/README.md](ml-service/README.md): serviço de ML em detalhe (modelo, hot reload, topologia das filas, teste de carga).
 - [contracts/README.md](contracts/README.md): contratos e fluxo dos agentes.
+- [docs/adr/ADR-002-monolito-modular-hibrido.md](docs/adr/ADR-002-monolito-modular-hibrido.md): decisão pela arquitetura híbrida (esta AF).
 - [docs/adr/ADR-001-monolito-modular.md](docs/adr/ADR-001-monolito-modular.md): decisão pelo monólito modular.
 - [README-ARQUITETURA.md](README-ARQUITETURA.md) e [README-ESTUDO-CAMADAS.md](README-ESTUDO-CAMADAS.md): histórico da etapa anterior (refatoração do monólito em camadas para monólito modular).
